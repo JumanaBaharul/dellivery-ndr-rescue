@@ -2,7 +2,55 @@
 
 Recover failed deliveries through multilingual customer chat, with a live desk for operations. Built for the Dellivery pilot using Python 3.11+ and the standard library. No external model account or frontend build required.
 
-[Discovery and rollout](docs/discovery.md) · [TMS sandbox](https://d2fx6o52qv8n2b.cloudfront.net/)
+[Architecture and data model](ARCHITECTURE.md) · [Configuration template](.env.example) · [Discovery and rollout](docs/discovery.md) · [TMS sandbox](https://d2fx6o52qv8n2b.cloudfront.net/)
+
+## Setup
+
+Use Python 3.11 or newer. No pip packages, Node installation or paid AI account are required.
+
+```powershell
+git clone https://github.com/JumanaBaharul/dellivery-ndr-rescue.git
+Set-Location dellivery-ndr-rescue
+Copy-Item .env.example .env
+.\start.ps1
+```
+
+On macOS or Linux run `python3 server.py` in the clone. The Python entry point reads .env as plain KEY=value lines, with existing environment variables taking precedence. Use unquoted values. The Docker build excludes .env. Supply secrets via the host environment. Never commit .env or the pilot pack. Use an encrypted local folder for DB when connecting a real sandbox key.
+
+## Test logins and review access
+
+| Surface | Access |
+|---|---|
+| Local demo | Open http://127.0.0.1:8080 in a fresh window. Default loopback demo requires no username or password. |
+| Hosted operations desk | Enter the deployment's OPS_TOKEN in the prompt. Provide reviewers a temporary token through a private channel. No shared credential is in this repository. |
+| Customer chat | Select a shipment and click Customer chat. Anyone with that link can reply. No account required. |
+| Automated evaluator | Enable ENABLE_EVAL=1 on the deployment. Supply the evaluator tenant key in the start request. No ops login required. |
+
+**Release status:** No public application URL has been verified. The GitHub repository URL and localhost are not hosted demo links. Before submission verify HTTPS /health, operator login, a customer reply and both API hooks on the same deployed revision in a clean browser session.
+
+## Feature status
+
+| Area | Status | Review evidence |
+|---|---|---|
+| M1 Discovery | Complete | docs/discovery.md |
+| M2 Transport | Implemented | Pagination, rolling limit, retry and lost-response tests |
+| M3 Agent | Implemented for pilot | Four language modes, structured confirmation, reminder and handoff |
+| M4 Write-back | Sandbox tested | Reattempt, address, prepaid link, return and opt-out |
+| M5 Ops | Implemented | Inbox, escalation queue, analytics filters, timeline and takeover |
+| M6 Safety | Pilot safeguards | Local processing, log suppression, STOP and concession guards. Human free text needs oversight. |
+| G1 Evaluation and cost | Implemented | Replay harness and estimated outbound cost per accepted rescue |
+| G2 Brand controls | Partial | Prefix, language and action allowlists. No general tone rewriting. |
+| Bonus | Partial | PIN serviceability, native Hindi and Tamil. No outbound voice. |
+| Hosting | Prepared | Dockerfile and render.yaml. Public deployment pending verification. |
+
+## AI usage log
+
+| Workstream | AI assistance | Validation and limits |
+|---|---|---|
+| Discovery and design | OpenAI Codex read the brief, transcript and sample data, proposed workflows and drafted the discovery note. | Dataset counts and constraints checked against the supplied pack. No real customer interviews. |
+| Implementation | Codex authored the Python service, agent rules, localized copy, UI, SVG illustration, deployment files and tests. | Local browser checks, replay and sandbox writes. Native-language quality still needs human review. |
+| Debugging and release | Codex tested duplicate confirmations, mobile layout and takeover, adjusted the UI and audited Git history. | See verification commands below. Passing the supplied examples does not predict hidden-case accuracy. |
+| Runtime | Local character trigrams, rules and templates. No external generative model calls. | Customer messages stay in the application and relevant fields are sent to the TMS. The database stores sensitive data. |
 
 ## Try it
 
@@ -15,7 +63,7 @@ From the repository root run `python server.py` or on Windows `.\start.ps1`. Ope
 
 ## Connect a sandbox
 
-Create a tenant with POST /v1/sandbox/tenants and a JSON name, then set TMS_API_KEY to its api_key using your environment or secret manager. Run `python server.py`. On the prepared Windows machine, `.\start.ps1 -Sandbox -Eval` reads a locally provisioned tenant from the ignored .private directory. Stop the existing server first or use another PORT and DB. No key is included in this repo.
+Create a tenant with POST /v1/sandbox/tenants and a JSON name, then set TMS_API_KEY to its api_key using your environment or secret manager. Run `python server.py`. Alternatively run `python server.py --sandbox --eval`. On the prepared Windows machine, `.\start.ps1 -Sandbox -Eval` reads a locally provisioned tenant from the ignored .private directory. Stop the existing server first or use another PORT and DB. No key is included in this repo.
 
 The desk polls 50 open records per page and repeats five minutes after each scan. Ingestion is incremental. A 2,000-record tenant takes at least 40 requests. The browser refreshes every 3.5 seconds. Opening a conversation creates its outbound message in the web channel. No external WhatsApp notification is sent.
 
