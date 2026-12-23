@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rescue · Dellivery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f3;color:#1c302e;font:14px "Segoe UI",Arial,sans-serif}
+header,.row,nav,.tools,form,.person{display:flex;align-items:center;gap:12px}header{background:#113832;color:white;height:68px;padding:0 4vw}
+.logo{font-size:23px;font-weight:750;letter-spacing:-1px}.mark{background:#ff784c;padding:6px;border-radius:10px;width:35px;height:35px}
+nav{margin-left:5vw;gap:28px;height:100%}nav button{color:#c8d9d3;height:100%;border-radius:0;background:none;border:0;border-bottom:3px solid transparent}
+nav .on{color:white;border-color:#ff885c}button,input,select,a{font:inherit;color:inherit;border:1px solid #dce3df;border-radius:9px;padding:10px 13px;background:white;text-decoration:none}
+button,a,select{cursor:pointer;font-weight:550}button:hover,a:hover{filter:brightness(.95)}.primary{background:#126c58;color:white;border-color:transparent}
+main{width:92%;max-width:1500px;margin:26px auto}.fill{flex:1;min-width:0}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-1px}h2{font-size:17px}
+small,.muted,time{color:#637772;font-size:12px}header small{color:#b7cfc7}#mode{font-size:12px;color:#ddf3ea}.dot{color:#60dda2}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:20px 0}
+.card,.workspace,.pop{background:white;border:1px solid #dfe5df;border-radius:15px;overflow:hidden;box-shadow:0 2px 5px #123c3104}
+.card{padding:17px 20px}.card strong{font-size:28px;display:block;margin-top:7px;letter-spacing:-1px}.card:nth-child(3){background:#d9f3e6;color:#0c664e}
+.card span{color:#58716b;font-weight:500;font-size:13px}.workspace{display:grid;grid-template-columns:34% minmax(0,1fr);height:clamp(515px,calc(100dvh - 330px),920px)}
+aside,#thread{display:flex;flex-direction:column;min-height:0;min-width:0}aside{border-right:1px solid #dee6df}
+.tools,.person{padding:16px 18px;border-bottom:1px solid #e4e9e4;flex-wrap:wrap}.tools input{width:100%;background:#f6f8f6}
+select{font-size:12px;padding:8px;max-width:100%}#list,#events{overflow-y:auto;flex:1;min-height:0}
+.ticket{display:block;text-align:left;border:0;border-radius:0;border-bottom:1px solid #eef0ef;width:100%;padding:16px 18px}
+.ticket.active{background:#eaf6ef;box-shadow:inset 4px 0 #218161}.ticket small{display:block;margin-top:7px;font-weight:400}
+.pill{border-radius:20px;font-size:11px;background:#edf1f2;color:#526661;padding:5px 9px;font-weight:600}.Human{background:#ffebdb;color:#9c481c}
+.Active,.Rescued{background:#d6f4e5;color:#136b54}.Writing{background:#fef1bb}.Returned,.Stopped{background:#f7e3e2;color:#90403f}
+.avatar{border-radius:50%;background:#e9efe9;display:grid;place-items:center;height:40px;width:40px;font-weight:bold;color:#246252}
+.person small{display:block;margin-top:4px}.person a,.person button{font-size:12px}#events{padding:22px;background:#fafbf8}
+.bubble{width:fit-content;max-width:78%;margin:12px 0;padding:12px 15px;background:white;border:1px solid #e3eae5;border-radius:4px 16px 16px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap}
+.agent,.human{margin-left:auto;background:#ddf3e6;border-radius:16px 4px 16px 16px}.human{background:#daeafa}
+time{display:block;font-size:11px;margin-top:6px}.system{text-align:center;color:#687b75;font-size:12px;margin:10px 0}
+form{border-top:1px solid #e4e9e4;padding:14px}#note{font-size:12px;color:#536a62;padding:12px 18px}#error{color:#ac3423;background:#ffefdf;padding:12px;text-align:center}
+[hidden]{display:none!important}.phone{background:#e6ede6}.phone header,.phone aside,.phone .desk,.phone #take,.phone #link,.phone #note{display:none}
+.phone main{width:100%;margin:0 auto;max-width:650px}.phone .workspace{display:flex;height:100dvh;border-radius:0}.phone #thread{width:100%}
+.phone .person{background:#105c50;color:white}.phone .person small{color:#c7ece0}.phone #events{background-color:#f2eee5;background-image:radial-gradient(#e4ded3 1px,transparent 1px);background-size:17px 17px}
+.phone .agent,.phone .human{margin:10px auto 10px 0;background:white}.phone .customer{margin-left:auto;background:#d6f9cf}
+.phone input{font-size:16px}dialog{border:0;border-radius:14px;max-width:460px;color:inherit;padding:26px}dialog::backdrop{background:#13332c70}dialog p{line-height:1.6;margin:16px 0}
+@media(max-width:850px){.stats{gap:6px;grid-template-columns:repeat(3,1fr)}.card{padding:10px}.card strong{font-size:21px}.card:nth-child(n+4),header small,nav{display:none}.workspace{grid-template-columns:1fr;height:auto}aside{height:290px}#thread{height:550px}.phone #thread{height:100%}.person{padding:10px;gap:7px}.person .fill{min-width:120px}.tools{padding:10px}h1{font-size:22px}}
+</style>
+<body>
+<header><svg class="mark" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><path d="M2 7 12 2l10 5v10l-10 5-10-5zM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg><div class="logo">Rescue</div><small>by Dellivery</small>
+<nav><button class="on" id="all">Inbox</button><button id="human">Escalations</button></nav><div class="fill"></div><span id="mode"></span><b class="avatar">OP</b></header>
+<main><div class="desk"><div class="row"><h1 class="fill">Delivery recovery</h1><button id="info">How it works</button></div><div class="stats" id="stats"></div></div>
+<div id="error" hidden></div>
+<section class="workspace"><aside><div class="tools"><h2 class="fill">Conversations</h2><span id="count" class="pill"></span>
+<input id="search" placeholder="Search AWB, brand or city" aria-label="Search shipments"><select id="status" class="fill" aria-label="Status"><option value="">All statuses</option></select><select id="reason" class="fill" aria-label="Failure reason"><option value="">All reasons</option></select></div><div id="list"></div></aside>
+<div id="thread"><div class="person"><div class="avatar" id="avatar">D</div><div class="fill"><b id="name">Select a shipment</b><small id="detail"></small></div><a id="link" target="_blank" rel="noopener" hidden>Customer chat ↗</a><button id="take" class="primary" hidden>Take over</button></div>
+<div id="events" aria-live="polite"></div><div id="note"></div>
+<form hidden><input id="message" class="fill" required maxlength="1200" placeholder="Type a message…" aria-label="Message" autocomplete="off"><button class="primary" id="send">Send</button></form></div></section>
+</main>
+<dialog><h2>Working the recovery desk</h2><p>Choose a shipment and open Customer chat to reply as the recipient. Try “tomorrow evening”, then confirm the date. Use Take over to pause the assistant and reply yourself.</p><p>Rescued counts accepted reattempts, address updates and prepaid switches as a share of contacted shipments. Actual delivery still needs courier confirmation. Resolved includes returns.</p><p>Cost divides estimated outbound messaging spend by accepted rescues. The default estimate is ₹0.35 per message. Demo mode simulates writes and rejects PIN 999999.</p><button class="primary" onclick="this.parentNode.close()">Got it</button></dialog>
+<script>
+const $=id=>document.getElementById(id), phone=location.pathname==='/chat', form=document.querySelector('form')
+let id=phone?location.hash.slice(1):'',rows=[],state='',last='',busy=false,loading=false
+const titles={CUSTOMER_NOT_REACHABLE:'Unreachable',ADDRESS_ISSUE:'Address issue',FUTURE_DELIVERY_REQUESTED:'Later delivery',COD_NOT_READY:'Cash unavailable',CUSTOMER_REFUSED:'Refused'}
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+if(phone) document.body.className='phone'
+for(let s of ['Waiting','Active','Human','Writing','Rescued','Returned','Stopped','Closed']) $('status').add(new Option(s,s))
+for(let [k,v] of Object.entries(titles)) $('reason').add(new Option(v,k))
+function error(e){$('error').hidden=false;$('error').textContent=e.message}
+async function api(path,data){
+ const headers={'Content-Type':'application/json'}
+ if(!phone)headers['X-Ops-Token']=sessionStorage.ops||''
+ const r=await fetch('/api/'+(phone?'chat':'ops')+path,{method:data?'POST':'GET',headers,body:JSON.stringify(data)})
+ if(r.status===401){let token=prompt('Operations access token');if(token){sessionStorage.ops=token;return api(path,data)} clearInterval(timer);throw Error('Reload to sign in.')}
+ if(!r.ok)throw Error(r.status===422?'Offer delivery assistance only.':r.status===404?'Conversation not found.':'Request failed. Check the connection and shipment status.')
+ return r.json()
+}
+function list(){
+ const hits=rows.filter(r=>(!$('status').value||r.state===$('status').value)&&(!$('reason').value||r.reason===$('reason').value)&&[r.brand,r.city,r.awb].join(' ').toLowerCase().includes($('search').value.toLowerCase().trim()))
+ $('count').textContent=hits.length
+ if(!hits.some(r=>r.id===id)){id=hits[0]?.id||'';$('message').value=''}
+ $('list').innerHTML=hits.map(r=>'<button class="ticket '+(id===r.id?'active':'')+'" data-id="'+r.id+'"><div class="row"><span class="fill">'+esc(r.brand)+' · '+esc(r.awb)+'</span><span class="pill '+r.state+'">'+r.state+'</span></div><small>'+esc(titles[r.reason])+' · '+esc(r.city)+' · '+esc(r.lang.toUpperCase())+'</small></button>').join('')||'<p style="padding:20px">No matching shipments</p>'
+ $('thread').hidden=!id
+}
+async function view(){
+ if(!id)return
+ const old=id,c=await api('/'+id)
+ if(old!==id)return
+ state=c.state
+ $('name').textContent=phone?'Dellivery · '+c.brand:c.brand+' · '+c.awb
+ $('avatar').textContent=phone?'D':c.brand[0]
+ $('detail').textContent=(phone?c.awb+' · ':'')+state
+ $('link').href='/chat#'+id;$('link').hidden=phone
+ $('take').hidden=phone||!['Human','Active','Waiting'].includes(state)
+ $('take').textContent=state==='Human'?'Resume assistant':'Take over'
+ form.hidden=phone?state==='Stopped':state!=='Human'
+ const closed=phone&& !['Human','Active','Waiting'].includes(state)
+ $('message').hidden=closed
+ $('message').required=!closed
+ $('send').textContent=closed?'Stop future messages':'Send'
+ $('note').textContent=state==='Human'?'You control this conversation.':state==='Writing'?'Waiting for TMS confirmation.':$('take').hidden?'Conversation complete.':'Assistant active · Take over to reply directly.'
+ const box=$('events'),stamp=id+c.events.length
+ if(stamp===last)return
+ last=stamp
+ box.innerHTML=c.events.map(e=>{
+ const time=new Date(e.at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+ return e.role==='system'?'<div class="system">'+esc(e.text)+' · '+time+'</div>':'<div class="bubble '+e.role+'">'+esc(e.text)+'<time>'+({customer:'Customer',agent:'Assistant',human:'Operations'})[e.role]+' · '+time+'</time></div>'
+ }).join('')
+ box.scrollTop=box.scrollHeight
+}
+async function refresh(){
+ if(loading||busy)return
+ loading=true
+ try{
+ if(!phone){
+ const d=await api('')
+ rows=d.rows
+ $('mode').innerHTML='<span class="dot">●</span> '+(d.live?'TMS sandbox':'Demo mode')
+ $('stats').innerHTML=d.stats.map((x,i)=>'<div class="card"><span>'+['Contacted','Resolved','Rescued','Median resolution','Cost / rescue'][i]+'</span><strong>'+esc(x)+'</strong></div>').join('')
+ list()
+ }
+ await view()
+ }catch(e){error(e)}finally{loading=false}
+}
+$('list').onclick=e=>{let b=e.target.closest('button');if(!b||busy)return;id=b.dataset.id;$('message').value='';list();view().catch(error)}
+for(let key of ['search','status','reason'])$(key).oninput=()=>{list();view().catch(error)}
+for(let k of ['all','human'])$(k).onclick=()=>{$('status').value=k==='human'?'Human':'';$('reason').value='';$('search').value='';$('all').classList.toggle('on',k==='all');$('human').classList.toggle('on',k==='human');$('status').oninput()}
+$('info').onclick=()=>document.querySelector('dialog').showModal()
+async function act(op,text){
+ if(busy)return
+ busy=true;$('send').disabled=true;$('error').hidden=true
+ try{await api('/'+id+'/'+op,{text});$('message').value=''}catch(e){error(e)}
+ finally{busy=false;$('send').disabled=false;refresh()}
+}
+$('take').onclick=()=>act(state==='Human'?'resume':'take')
+form.onsubmit=e=>{e.preventDefault();act(phone?'messages':'send',$('message').hidden?'STOP':$('message').value)}
+const timer=setInterval(()=>{if(!document.hidden)refresh()},3500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});refresh()
+</script></body></html>

@@ -1,0 +1,7 @@
+{
+  "Example Brand": {
+    "prefix": "Welcome! ",
+    "languages": ["en", "hi", "hinglish"],
+    "actions": ["address", "reattempt", "rto"]
+  }
+}
