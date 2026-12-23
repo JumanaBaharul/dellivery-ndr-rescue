@@ -12,7 +12,7 @@ Use Python 3.11 or newer. No pip packages, Node installation or paid AI account 
 git clone https://github.com/JumanaBaharul/dellivery-ndr-rescue.git
 Set-Location dellivery-ndr-rescue
 Copy-Item .env.example .env
-.\start.ps1
+python server.py
 ```
 
 On macOS or Linux run `python3 server.py` in the clone. The Python entry point reads .env as plain KEY=value lines, with existing environment variables taking precedence. Use unquoted values. The Docker build excludes .env. Supply secrets via the host environment. Never commit .env or the pilot pack. Use an encrypted local folder for DB when connecting a real sandbox key.
