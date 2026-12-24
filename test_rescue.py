@@ -90,10 +90,36 @@ class Rescue(unittest.TestCase):
         self.say('no')
         self.assertFalse(self.c.get('pending'))
 
+    def test_rejected_day_cannot_be_reused_by_partial_reply(self):
+        self.say("tomorrow morning")
+        self.say("not tomorrow")
+        self.say("evening")
+        self.assertFalse(self.c.get("pending"))
+        self.say("day after tomorrow")
+        self.assertEqual(self.c["pending"][1]["date"], "2026-12-23")
+        self.assertEqual(self.c["pending"][1]["slot"], "evening")
+
+    def test_rejected_slot_cannot_be_reused_by_partial_reply(self):
+        self.say("tomorrow morning")
+        self.say("morning won't work")
+        self.say("day after tomorrow")
+        self.assertFalse(self.c.get("pending"))
+
+    def test_invalid_day_does_not_leave_a_slot(self):
+        self.say("sunday morning")
+        self.say("tomorrow")
+        self.assertFalse(self.c.get("pending"))
+
     def test_negated_schedule_options_across_languages(self):
         cases = [
             "don't deliver tomorrow morning",
             'kal shaam nahi',
+            'kal shaam ko nahi',
+            'not 2026-12-22 morning',
+            "don't come tomorrow in the evening",
+            'not tmrw morning',
+            'कल शाम को नहीं',
+            'நாளை காலை இல்லை',
             'कल सुबह नहीं',
             'நாளை மாலை வேண்டாம்',
         ]

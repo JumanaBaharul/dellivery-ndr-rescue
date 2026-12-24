@@ -109,18 +109,19 @@ POLICY = 'refund|discount|free delivery|cashback|छूट|रिफंड|म�
 # A date or slot next to a negator is a rejected option, not a schedule. Keep
 # this deterministic so the safety guard works even when intent retrieval is
 # unavailable or the customer mixes scripts.
-SCHEDULE_OPTION = (r'(?:day after tomorrow|today|tomorrow|morning|afternoon|evening|'
-                   r'monday|tuesday|wednesday|thursday|friday|saturday|sunday|'
+SCHEDULE_OPTION = (r'(?:\d{4}-\d{2}-\d{2}|day after tomorrow|today|tomorrow|tmrw|'
+                   r'morning|afternoon|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|'
                    r'aaj|kal|parso|subah|dopahar|dophar|sha+m|'
                    r'आज|कल|परसों|सुबह|दोपहर|शाम|'
                    r'இன்று|நாளை|மறுநாள்|காலை|மதியம்|மாலை)')
+# Match complete phrases including native-script vowel marks and connecting words.
+OPTION_PHRASE = rf'{SCHEDULE_OPTION}(?:\s+(?:(?:in the|ko|की|को)\s+)?{SCHEDULE_OPTION})*'
 NEGATED_SCHEDULE = re.compile(
-    rf'(?:\b(?:do\s+not|don.t|not|no)\s+(?:deliver(?:y)?\s+)?'
-    rf'(?:on\s+|in\s+the\s+)?{SCHEDULE_OPTION}(?:\s+{SCHEDULE_OPTION})*\b|'
-    rf'\b{SCHEDULE_OPTION}(?:\s+{SCHEDULE_OPTION})*\s+'
-    rf'(?:is\s+)?(?:not|won.t|will\s+not|doesn.t|does\s+not)(?:\s+work)?\b|'
-    rf'\b{SCHEDULE_OPTION}(?:\s+{SCHEDULE_OPTION})*\s+(?:nahi|mat)\b|'
-    rf'{SCHEDULE_OPTION}(?:\s+{SCHEDULE_OPTION})*\s+(?:नहीं|मत|வேண்டாம்|இல்லை))',
+    rf"(?<!\w)(?:(?:do not|don't|not|no|cannot|can't)\s+"
+    rf"(?:(?:deliver(?:y)?|come|send|make it|available)\s+)?"
+    rf"(?:on\s+|in\s+the\s+)?{OPTION_PHRASE}(?!\w)|"
+    rf"{OPTION_PHRASE}\s+(?:(?:is|ko|को|में)\s+)?"
+    rf"(?:not|won't|will not|doesn't|does not|isn't|can't|cannot|nahi[n]?|mat|नहीं|मत|வேண்டாம்|இல்லை)(?!\w))",
     re.I,
 )
 
@@ -162,10 +163,12 @@ def turn(c, text, check, now=None):
     if has("don't cancel|do not cancel|don't return|do not return|cancel mat"):
         return say(c,'when')
     s, rejected_schedule = reject_negated_schedule(s)
-    if rejected_schedule and not re.search(SCHEDULE_OPTION,s,re.I):
-        # A bare rejected option must not fall through to cancellation words
-        # such as Tamil "வேண்டாம்" or become a positive date/slot proposal.
-        return say(c,'when')
+    if rejected_schedule:
+        # A later partial reply must never revive a rejected date or time.
+        c.pop('date', None)
+        c.pop('slot', None)
+        if not re.search(SCHEDULE_OPTION, s, re.I):
+            return say(c, 'when')
     if has(r"cancel|\breturn\b|refuse|never ordered|did(n't| not) order|don.t want|not ordered|wapas|nahi chahiye|nahi kiya|रद्द|वापस|नहीं चाहिए|नहीं किया|வேண்டாம்|ரத்து|திருப்பி|செய்யவில்லை") or (no and c['reason']=='CUSTOMER_REFUSED'):
         return proposal(c,'rto',{'reason':'Customer confirmed refusal'})
     if has('online|upi|prepaid|payment link|pay link|ऑनलाइन|यूपीआई|ஆன்லை|இணைப்பு') and not has("no online|don't|nahi kar|cannot|can't"):
@@ -180,12 +183,15 @@ def turn(c, text, check, now=None):
         if slot: c['slot'] = slot
         if iso or offset is not None:
             c['date'] = iso.group() if iso else str(now+dt.timedelta(days=offset))
+        if not c.get('date'):
+            return say(c,'when')
         try:
-            date = dt.date.fromisoformat(c.get('date',''))
+            date = dt.date.fromisoformat(c['date'])
             if not 0 <= (date-now).days <= 3 or date.weekday()==6:
                 raise ValueError
         except ValueError:
             c.pop('date',None)
+            c.pop('slot',None)
             return say(c,'when')
         if c.get('slot'):
             return proposal(c,'reattempt',dict(date=str(date),slot=c['slot'],note='Customer confirmed in chat'))
