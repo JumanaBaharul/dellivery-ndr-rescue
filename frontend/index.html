@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rescue · Dellivery operations</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header>
+<div class="row logo"><svg width="35" height="35" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#354fe6"/><path d="M8 25 16 10h6l-8 15Z" fill="white"/><path d="M18 25 26 10l3 6-5 9Z" fill="#caff65"/></svg>Rescue <small>by Dellivery</small></div>
+<nav><button id="all" class="on"><i data-icon="inbox"></i>Inbox</button><button id="human"><i data-icon="users"></i>Escalations <span class="num" id="escalations">0</span></button><button id="analytics"><i data-icon="chart"></i>Analytics</button></nav>
+<div class="fill"></div><span class="row" id="mode"></span><button id="info" aria-label="Help"><i data-icon="help"></i></button><div class="circle" title="Operations desk">OP</div>
+</header>
+<main>
+<section class="hero">
+<svg class="art" viewBox="0 0 360 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<pattern id="grid" width="90" height="46" patternUnits="userSpaceOnUse"><path d="M0 0 90 46M0 46 90 0" stroke="#cbd6ff" opacity=".16" fill="none"/></pattern>
+<linearGradient id="side" x2="1" y2="1"><stop stop-color="#d5e1ff"/><stop offset="1" stop-color="#8ea7ff"/></linearGradient>
+<linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".35" stop-color="white"/></linearGradient>
+<mask id="m"><rect width="360" height="180" fill="url(#fade)"/></mask>
+<g id="wheel"><ellipse rx="11" ry="14" transform="skewY(-20)" fill="#19286e"/><ellipse rx="5.5" ry="7" transform="skewY(-20)" fill="#afc0ff"/></g>
+</defs>
+<g mask="url(#m)">
+<rect width="360" height="180" fill="url(#grid)"/>
+<path d="M-30 100 90 39Q99 34 108 39L280 127Q290 132 300 127L390 81M-10 184 101 128M195 193 380 99M222 -12 380 68" fill="none" stroke="#aec2ff" stroke-width="11" opacity=".21"/>
+<path d="M-25 141 47 104Q55 100 63 104L151 149Q161 154 171 149L302 82" fill="none" stroke="#d6ff77" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="6 8"/>
+<ellipse cx="302" cy="82" rx="21" ry="10" fill="#cfff74" opacity=".24"/><ellipse cx="302" cy="82" rx="10" ry="5" fill="#cefc6a"/>
+<path d="M302 78C296 68 281 54 281 40A21 21 0 0 1 323 40C323 54 308 68 302 78" fill="#d1ff6a"/><circle cx="302" cy="40" r="8" fill="#435ddc"/>
+<g transform="translate(14 -4)">
+<path fill="#192b8c" opacity=".4" d="m68 121 124-65 82 43-127 67Z"/>
+<path d="m83 64 79-40 65 33-80 41Z" fill="#f9fbff"/>
+<path d="m83 64 64 34v51l-64-34Z" fill="url(#side)"/>
+<path d="m147 98 80-41v49l-80 43Z" fill="#e9eeff"/>
+<path d="M146 141 254 85v15l-108 56-63-34v-9Z" fill="#1f3498"/>
+<path d="m176 107 14-30 10-5-14 30Zm15-8 14-30 5 8-9 17Z" transform="translate(-7 6)" fill="#3950dd"/>
+<path d="m201 70 25-13 20 6 19 15v23l-36 19V92Z" fill="#b5e945"/>
+<path d="m201 70 28 22v28l-28-14Z" fill="#89b72c"/>
+<path d="m201 70 26-14 22 6-27 14Z" fill="#e7ff99"/>
+<path d="m224 78 25-13 13 13-27 14Z" fill="#1b368f"/>
+<path d="m205 76 15 5 7 12-22-10Z" fill="#2d449c"/>
+<path d="m232 111 33-17v8l-33 17Z" fill="#293b9e"/>
+<path d="m236 100 8-4v5l-8 4Zm20-11 7-4v5l-7 4Z" fill="white"/>
+<path d="m89 76 51 26v31l-51-26Z" fill="none" stroke="#8299ed" stroke-width="2"/>
+<path d="m115 89v31" stroke="#8299ed" stroke-width="2"/>
+<use href="#wheel" x="164" y="142"/><use href="#wheel" x="219" y="114"/>
+<path d="M68 65 38 50m28 31L18 57m50 46L39 89" stroke="#e2edff" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+</g></g></svg>
+<div class="row"><h1>Delivery recovery</h1><span class="eyebrow">All shipments</span></div><div id="stats"></div>
+</section>
+<div id="error" hidden role="alert"></div>
+<div id="insights" hidden></div>
+<section class="workspace" id="work">
+<aside class="panel">
+<div class="tools">
+<div class="row"><h2 id="queue">Conversations</h2><span id="count"></span><div class="fill"></div><button id="reset" class="muted" hidden>Clear filters</button></div>
+<label class="search"><i data-icon="search"></i><input id="search" class="fill" placeholder="Search AWB, brand or city" aria-label="Search shipments"><kbd>/</kbd></label>
+<div class="row"><select id="status" class="fill" aria-label="Status"><option value="">All statuses</option></select><select id="reason" class="fill" aria-label="Failure reason"><option value="">All reasons</option></select></div>
+</div><div id="list"></div>
+</aside>
+<div id="thread" class="panel">
+<div class="person"><button id="back" aria-label="Back to inbox"><i data-icon="back"></i></button><div id="avatar" class="avatar">D</div><div class="fill"><b id="name">Conversation</b><small id="detail"></small></div><a id="link" class="btn" target="_blank" rel="noopener" hidden>Customer chat <i data-icon="arrow"></i></a><button class="btn primary" id="take" hidden></button></div>
+<div id="events" aria-live="polite"></div><div id="hint" hidden></div><div id="quick" hidden></div><div id="note"></div>
+<form hidden><input id="message" class="fill" required maxlength="1200" placeholder="Type a message…" aria-label="Message" autocomplete="off"><button id="send" class="btn primary">Send</button></form>
+</div>
+<div id="rail" class="panel"></div>
+<div id="empty" class="panel" hidden><h2>No matching conversations</h2><p class="muted">Try another shipment or clear the filters.</p><button class="btn" id="clear">Show inbox</button></div>
+</section>
+</main>
+<dialog><h2>Using the recovery desk</h2><p>Open Customer chat to reply as the recipient. Try “tomorrow evening” and confirm the proposed date. Take over pauses the assistant so you can reply directly.</p><p>Use / to search. Select a bar in Analytics to inspect the matching conversations.</p><p>Rescued counts accepted reattempts, address updates and prepaid switches as a share of contacted shipments. Actual delivery still needs courier confirmation. Resolved includes returns.</p><p>Cost divides estimated messaging spend by accepted rescues. The default is ₹0.35 per outbound message. Demo mode simulates writes and rejects PIN 999999.</p><button class="btn primary" onclick="this.parentNode.close()">Got it</button></dialog>
+<script src="/app.js"></script>
+</body></html>

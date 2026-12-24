@@ -1,6 +1,6 @@
 # Rescue architecture
 
-One Python process serves the desk, customer channel and evaluation API. It owns the TMS request budget and background workers. SQLite is the durable boundary. Run from the repository root so the templates and brand rules resolve.
+One Python process serves the desk, customer channel and evaluation API. It owns the TMS request budget and background workers. SQLite is the durable boundary. Run server.py from the repository root. The rescue package resolves config/ and frontend/ from its own location. Local .env and relative DB paths use the working directory.
 
 ## Request and event flow
 
@@ -10,7 +10,7 @@ flowchart LR
   P --> C[desk.create]
   E[POST /api/eval/conversations] -->|GET ndr by AWB with supplied key| C
   C --> D[(SQLite)]
-  W[Web chat] --> H[server.Handler]
+  W[Web chat] --> H[rescue.api.Handler]
   M[POST messages] --> H
   O[Operations console] <-->|token on public host| H
   H <--> D
@@ -57,7 +57,7 @@ Both public hooks require ENABLE_EVAL=1 and application/json. See [README](READM
 | Method | Route | Payload or query |
 |---|---|---|
 | GET | /v1/ndr | status=open, page, per_page=50 or awb |
-| GET | /v1/shipments/{awb} | Verification in smoke.py |
+| GET | /v1/shipments/{awb} | Verification in tests/smoke.py |
 | GET | /v1/pincodes/{pincode} | Read serviceable before proposing a change |
 | POST | /v1/shipments/{awb}/reattempt | date, slot, note |
 | POST | /v1/shipments/{awb}/address | line1, landmark, city, pincode |

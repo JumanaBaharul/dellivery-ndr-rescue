@@ -7,8 +7,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-import agent
-import desk
+from rescue import agent, desk
 
 
 def evaluate(path):
@@ -27,7 +26,7 @@ def evaluate(path):
             writes.append((path.split('/')[-1],data))
         c['key']='offline'
         replies = []
-        with patch('agent.today',return_value=base), patch('tms.call',side_effect=capture):
+        with patch('rescue.agent.today',return_value=base), patch('rescue.tms.call',side_effect=capture):
             for t in x['customer_turns']:
                 desk.process(c,t)
                 replies.append(c['events'][-1]['text'])

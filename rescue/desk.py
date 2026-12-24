@@ -1,7 +1,6 @@
 """SQLite conversation store and durable single-worker outbox."""
 from contextlib import closing
 from functools import lru_cache
-from pathlib import Path
 import hashlib
 import hmac
 import json
@@ -12,13 +11,12 @@ import statistics
 import threading
 import time
 
-import agent
-import tms
+from . import CONFIG_DIR, agent, tms
 
 KEY = os.getenv('TMS_API_KEY','')
 DB = os.getenv('DB','rescue.db')
 DELAY = int(os.getenv('REMINDER_SECONDS','1800'))
-CONFIG = json.loads(Path('brands.json').read_text(encoding='utf-8-sig'))
+CONFIG = json.loads((CONFIG_DIR / 'brands.json').read_text(encoding='utf-8-sig'))
 SPACE = hashlib.sha256(KEY.encode()).hexdigest() if KEY else 'demo'
 
 

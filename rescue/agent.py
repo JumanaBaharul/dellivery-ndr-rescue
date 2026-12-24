@@ -1,12 +1,13 @@
 """Local character n-gram intent retrieval with deterministic action guards."""
 import datetime as dt
 import re
-from pathlib import Path
+
+from . import CONFIG_DIR
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 LANG = ['en', 'hinglish', 'hi', 'ta']
 COPY = {}
-for line in Path('copy.txt').read_text(encoding='utf-8-sig').splitlines():
+for line in (CONFIG_DIR / 'copy.txt').read_text(encoding='utf-8-sig').splitlines():
     k, *translations = line.split('|')
     COPY[k] = dict(zip(LANG, translations, strict=True))
 
@@ -206,4 +207,3 @@ def turn(c, text, check, now=None):
     if label=='help': c['state']='Human'
     if label!='redirect': return say(c,label)
     return say(c,'redirect')+' '+say(c,c['reason'] if c['reason'] in ['ADDRESS_ISSUE','COD_NOT_READY','CUSTOMER_REFUSED'] else 'when')
-

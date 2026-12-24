@@ -6,9 +6,7 @@ import urllib.error
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-import agent
-import desk
-import tms
+from rescue import agent, desk, tms
 
 
 class Rescue(unittest.TestCase):
@@ -21,7 +19,7 @@ class Rescue(unittest.TestCase):
                       customer=dict(phone='sample'),address=dict(city='Mumbai'),
                       reason_code='CUSTOMER_NOT_REACHABLE')
         self.c = desk.create(self.x,'mock')
-        frozen = patch('agent.today',return_value=datetime.date(2026,12,21))
+        frozen = patch('rescue.agent.today',return_value=datetime.date(2026,12,21))
         frozen.start()
         self.addCleanup(frozen.stop)
 
@@ -34,7 +32,7 @@ class Rescue(unittest.TestCase):
             if token not in accepted:
                 accepted.add(token)
                 raise TimeoutError
-        with patch('tms.call',side_effect=remote) as mock:
+        with patch('rescue.tms.call',side_effect=remote) as mock:
             self.say('kal shaam')
             mock.assert_not_called()
             self.say('haan')
@@ -47,7 +45,7 @@ class Rescue(unittest.TestCase):
             self.assertEqual(self.c['state'],'Rescued')
 
     def test_stop_during_outage(self):
-        with patch('tms.call',side_effect=[TimeoutError,{}]):
+        with patch('rescue.tms.call',side_effect=[TimeoutError,{}]):
             self.say('STOP')
             n = len(self.c['events'])
             self.say('tomorrow morning')
@@ -70,7 +68,7 @@ class Rescue(unittest.TestCase):
         self.assertFalse(self.c.get('pending'))
 
     def test_unserviceable(self):
-        with patch('tms.call',return_value={'serviceable':False}) as mock:
+        with patch('rescue.tms.call',return_value={'serviceable':False}) as mock:
             self.say('Flat 14, Hill Road, near library, 999999')
             mock.assert_called_once_with('mock','pincodes/999999')
             self.assertFalse(self.c.get('pending'))
@@ -149,7 +147,7 @@ class Rescue(unittest.TestCase):
         self.assertEqual(desk.create(self.x,'mock')['pending'],self.c['pending'])
 
     def test_pages(self):
-        with patch('tms.call',side_effect=[dict(data=[1],next_page=2),dict(data=[2],next_page=None)]) as mock:
+        with patch('rescue.tms.call',side_effect=[dict(data=[1],next_page=2),dict(data=[2],next_page=None)]) as mock:
             self.assertEqual(list(tms.pages('demo')),[[1],[2]])
             self.assertIn('page=2&',mock.call_args.args[1])
 
@@ -167,4 +165,3 @@ class Rescue(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
-

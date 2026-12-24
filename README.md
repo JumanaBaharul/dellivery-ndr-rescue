@@ -4,6 +4,19 @@ Recover failed deliveries through multilingual customer chat, with a live desk f
 
 [Architecture and data model](ARCHITECTURE.md) · [Configuration template](.env.example) · [Discovery and rollout](docs/discovery.md) · [TMS sandbox](https://d2fx6o52qv8n2b.cloudfront.net/)
 
+## Project layout
+
+| Path | Responsibility |
+|---|---|
+| `server.py`, `start.ps1` | Python entry point and optional Windows launcher |
+| rescue/ | HTTP routes, conversation logic, persistence and TMS client |
+| frontend/ | Shared desk and chat HTML, CSS and browser JavaScript |
+| config/ | Brand rules and localized messages |
+| tests/ | Unit tests, conversation replay and opt-in TMS smoke test |
+| docs/ | Pilot discovery note |
+| ARCHITECTURE.md | System design, data model and trade-offs |
+| .private/ | Optional local runtime and pilot fixtures, excluded from Git |
+
 ## Setup
 
 Use Python 3.11 or newer. No pip packages, Node installation or paid AI account are required.
@@ -77,7 +90,7 @@ The desk polls 50 open records per page and repeats five minutes after each scan
 | REMINDER_SECONDS | 1800 | Interval until reminder, then until escalation |
 | MESSAGE_INR | 0.35 | Illustrative outbound message cost |
 
-Edit brands.json and restart for greeting prefixes, permitted actions and supported languages. Out-of-policy requests go to the desk. STOP always takes precedence.
+Edit config/brands.json and restart for greeting prefixes, permitted actions and supported languages. Out-of-policy requests go to the desk. STOP always takes precedence.
 
 ## Architecture
 
@@ -95,10 +108,10 @@ flowchart LR
   D <--> O[Ops desk and takeover]
 ```
 
-- **agent.py and copy.txt** use character trigram similarity for routing paraphrases, script and keyword detection, deterministic slot extraction and localized templates. The classifier never authorizes a write. Unseen slang, ambiguous negation and complex addresses can require an operator. No LLM prompts or third-party inference.
-- **desk.py** deduplicates by tenant and NDR within each channel, serializes each conversation, persists pending actions before HTTP and reuses the same idempotency key after a lost response or restart. Unknown writes stay Writing and retry every minute. Definite validation failures go to review. Local STOP suppression is immediate, including across shipments sharing a phone in the same tenant. One opt-out acknowledgement is returned.
-- **tms.py** enforces a rolling 30 requests/minute/key, follows next_page, retries transport errors, 429 and 5xx with backoff and jitter, and honors numeric Retry-After. Run one process and one replica per database. Use separate evaluator and polling tenants.
-- **server.py and index.html** provide customer and desk views. The timeline records the initial failure, messages, handoff and write status. Contacted counts outbound chats. Resolved includes accepted returns. Rescued counts accepted redelivery, address or payment actions divided by contacted chats. Cost is outbound messages × MESSAGE_INR / accepted rescues. These are proxy metrics. Confirm final delivery with downstream courier outcomes.
+- **rescue/agent.py and config/copy.txt** use character trigram similarity for routing paraphrases, script and keyword detection, deterministic slot extraction and localized templates. The classifier never authorizes a write. Unseen slang, ambiguous negation and complex addresses can require an operator. No LLM prompts or third-party inference.
+- **rescue/desk.py** deduplicates by tenant and NDR within each channel, serializes each conversation, persists pending actions before HTTP and reuses the same idempotency key after a lost response or restart. Unknown writes stay Writing and retry every minute. Definite validation failures go to review. Local STOP suppression is immediate, including across shipments sharing a phone in the same tenant. One opt-out acknowledgement is returned.
+- **rescue/tms.py** enforces a rolling 30 requests/minute/key, follows next_page, retries transport errors, 429 and 5xx with backoff and jitter, and honors numeric Retry-After. Run one process and one replica per database. Use separate evaluator and polling tenants.
+- **rescue/api.py and frontend/** provide customer and desk views. The timeline records the initial failure, messages, handoff and write status. Contacted counts outbound chats. Resolved includes accepted returns. Rescued counts accepted redelivery, address or payment actions divided by contacted chats. Cost is outbound messages × MESSAGE_INR / accepted rescues. These are proxy metrics. Confirm final delivery with downstream courier outcomes.
 
 ## Evaluation API
 
@@ -126,8 +139,8 @@ Returns `{"messages":[{"text":"…"}]}`. Send confirmation in a separate turn. T
 
 ```sh
 python -m unittest -v
-python evaluate.py path/to/sample_conversations.jsonl
-python smoke.py
+python -m tests.evaluate path/to/sample_conversations.jsonl
+python -m tests.smoke
 ```
 
 [Download the official pack](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797841775583-dellivery_pack_v1.1.zip) separately. Keep it outside version control. The local prepared copy is under .private/pilot. The offline harness fixes a Monday IST and mocks serviceability and writes. It scored **300/300** on the supplied examples, including action fields, PIN correction and no-reply escalation. These examples informed the rules. This is regression coverage, not held-out accuracy. The harness does not grade reply quality. The live smoke test provisions a fresh sandbox tenant and writes one reattempt through both HTTP hooks.

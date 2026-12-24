@@ -7,10 +7,7 @@ import threading
 import urllib.request
 from pathlib import Path
 
-import agent
-import desk
-import server
-import tms
+from rescue import agent, api as server, desk, tms
 
 
 def run():
