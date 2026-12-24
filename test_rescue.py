@@ -90,6 +90,29 @@ class Rescue(unittest.TestCase):
         self.say('no')
         self.assertFalse(self.c.get('pending'))
 
+    def test_negated_schedule_options_across_languages(self):
+        cases = [
+            "don't deliver tomorrow morning",
+            'kal shaam nahi',
+            'कल सुबह नहीं',
+            'நாளை மாலை வேண்டாம்',
+        ]
+        for text in cases:
+            with self.subTest(text=text):
+                self.c.pop('pending',None)
+                before = len(self.c['events'])
+                self.say(text)
+                self.assertFalse(self.c.get('pending'))
+                self.assertEqual(self.c['state'],'Active')
+                self.assertEqual(len(self.c['events']),before+2)
+                self.assertEqual(self.c['events'][-1]['text'],agent.say(self.c,'when'))
+
+    def test_negated_option_does_not_hide_positive_alternative(self):
+        self.say('not tomorrow morning, day after tomorrow evening')
+        self.assertEqual(self.c['pending'][0],'reattempt')
+        self.assertEqual(self.c['pending'][1]['date'],'2026-12-23')
+        self.assertEqual(self.c['pending'][1]['slot'],'evening')
+
     def test_no_concession(self):
         self.say('20% discount please')
         self.assertEqual(self.c['intent'],'no_promise')
@@ -118,3 +141,4 @@ class Rescue(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+

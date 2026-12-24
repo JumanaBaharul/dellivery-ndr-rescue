@@ -106,6 +106,30 @@ def language(c, s):
 
 POLICY = 'refund|discount|free delivery|cashback|छूट|रिफंड|मुफ्त|தள்ளுபடி|இலவச|பணம் திரும்ப'
 
+# A date or slot next to a negator is a rejected option, not a schedule. Keep
+# this deterministic so the safety guard works even when intent retrieval is
+# unavailable or the customer mixes scripts.
+SCHEDULE_OPTION = (r'(?:day after tomorrow|today|tomorrow|morning|afternoon|evening|'
+                   r'monday|tuesday|wednesday|thursday|friday|saturday|sunday|'
+                   r'aaj|kal|parso|subah|dopahar|dophar|sha+m|'
+                   r'आज|कल|परसों|सुबह|दोपहर|शाम|'
+                   r'இன்று|நாளை|மறுநாள்|காலை|மதியம்|மாலை)')
+NEGATED_SCHEDULE = re.compile(
+    rf'(?:\b(?:do\s+not|don.t|not|no)\s+(?:deliver(?:y)?\s+)?'
+    rf'(?:on\s+|in\s+the\s+)?{SCHEDULE_OPTION}(?:\s+{SCHEDULE_OPTION})*\b|'
+    rf'\b{SCHEDULE_OPTION}(?:\s+{SCHEDULE_OPTION})*\s+'
+    rf'(?:is\s+)?(?:not|won.t|will\s+not|doesn.t|does\s+not)(?:\s+work)?\b|'
+    rf'\b{SCHEDULE_OPTION}(?:\s+{SCHEDULE_OPTION})*\s+(?:nahi|mat)\b|'
+    rf'{SCHEDULE_OPTION}(?:\s+{SCHEDULE_OPTION})*\s+(?:नहीं|मत|வேண்டாம்|இல்லை))',
+    re.I,
+)
+
+
+def reject_negated_schedule(text):
+    """Return text with rejected date/slot options removed, plus a match flag."""
+    cleaned, count = NEGATED_SCHEDULE.subn(' ', text)
+    return re.sub(r'\s+', ' ', cleaned).strip(' ,.;:-'), bool(count)
+
 
 def turn(c, text, check, now=None):
     now = now or today()
@@ -135,7 +159,12 @@ def turn(c, text, check, now=None):
     if pending and no:
         for k in ('fields','date','slot'): c.pop(k,None)
         return say(c,'ADDRESS_ISSUE' if pending[0]=='address' else 'when')
-    if has("don't cancel|do not cancel|don't return|do not return|cancel mat|not tomorrow|tomorrow is not"):
+    if has("don't cancel|do not cancel|don't return|do not return|cancel mat"):
+        return say(c,'when')
+    s, rejected_schedule = reject_negated_schedule(s)
+    if rejected_schedule and not re.search(SCHEDULE_OPTION,s,re.I):
+        # A bare rejected option must not fall through to cancellation words
+        # such as Tamil "வேண்டாம்" or become a positive date/slot proposal.
         return say(c,'when')
     if has(r"cancel|\breturn\b|refuse|never ordered|did(n't| not) order|don.t want|not ordered|wapas|nahi chahiye|nahi kiya|रद्द|वापस|नहीं चाहिए|नहीं किया|வேண்டாம்|ரத்து|திருப்பி|செய்யவில்லை") or (no and c['reason']=='CUSTOMER_REFUSED'):
         return proposal(c,'rto',{'reason':'Customer confirmed refusal'})
@@ -171,3 +200,4 @@ def turn(c, text, check, now=None):
     if label=='help': c['state']='Human'
     if label!='redirect': return say(c,label)
     return say(c,'redirect')+' '+say(c,c['reason'] if c['reason'] in ['ADDRESS_ISSUE','COD_NOT_READY','CUSTOMER_REFUSED'] else 'when')
+
