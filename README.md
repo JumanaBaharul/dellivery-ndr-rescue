@@ -4,6 +4,12 @@ Recover failed deliveries through multilingual customer chat, with a live desk f
 
 [Architecture and data model](ARCHITECTURE.md) · [Configuration template](.env.example) · [Discovery and rollout](docs/discovery.md) · [TMS sandbox](https://d2fx6o52qv8n2b.cloudfront.net/)
 
+## [Open the interactive demo](https://jumanabaharul.github.io/dellivery-ndr-rescue/)
+
+No login required. Allow a few seconds for the Python runtime to load. Select a waiting shipment, open **Customer chat** in the same browser and choose a delivery slot. Confirm it and return to the inbox. Try **Take over** on another shipment. **Reset demo** restores the sample data.
+
+GitHub Pages runs the Python agent and SQLite locally in your browser via Pyodide. Only use fictional details. Other browser profiles cannot see your sample chats. The demo uses simulated TMS responses and processes reminders while open. For the server-side evaluation hooks, use the Python deployment described below.
+
 ## Project layout
 
 | Path | Responsibility |
@@ -39,7 +45,7 @@ On macOS or Linux run `python3 server.py` in the clone. The Python entry point r
 | Customer chat | Select a shipment and click Customer chat. Anyone with that link can reply. No account required. |
 | Automated evaluator | Enable ENABLE_EVAL=1 on the deployment. Supply the evaluator tenant key in the start request. No ops login required. |
 
-**Release status:** No public application URL has been verified. The GitHub repository URL and localhost are not hosted demo links. Before submission verify HTTPS /health, operator login, a customer reply and both API hooks on the same deployed revision in a clean browser session.
+**Reviewer access**. The public browser demo and the server evaluation URL serve different purposes. GitHub Pages cannot accept evaluator POST requests. The public Python API deployment is still pending.
 
 ## Feature status
 
@@ -54,7 +60,7 @@ On macOS or Linux run `python3 server.py` in the clone. The Python entry point r
 | G1 Evaluation and cost | Implemented | Replay harness and estimated outbound cost per accepted rescue |
 | G2 Brand controls | Partial | Prefix, language and action allowlists. No general tone rewriting. |
 | Bonus | Partial | PIN serviceability, native Hindi and Tamil. No outbound voice. |
-| Hosting | Prepared | Dockerfile and render.yaml. Public deployment pending verification. |
+| Hosting | Browser demo | GitHub Pages for interactive review. Separate Python host required for TMS API tests. |
 
 ## AI usage log
 
@@ -144,6 +150,10 @@ python -m tests.smoke
 ```
 
 [Download the official pack](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797841775583-dellivery_pack_v1.1.zip) separately. Keep it outside version control. The local prepared copy is under .private/pilot. The offline harness fixes a Monday IST and mocks serviceability and writes. It scored **300/300** on the supplied examples, including action fields, PIN correction and no-reply escalation. These examples informed the rules. This is regression coverage, not held-out accuracy. The harness does not grade reply quality. The live smoke test provisions a fresh sandbox tenant and writes one reattempt through both HTTP hooks.
+
+## Browser demo build
+
+Use Python 3.12 and run `python tools/build_demo.py`, then `python -m http.server 9000 --directory build/pages`. Visit http://localhost:9000. Run python tests/check_pages.py with Chrome installed to verify the inbox, cross-tab rescheduling and human takeover. The build downloads pinned Pyodide 0.27.7 and checks SHA-256 hashes. Only the listed Python modules, translations, brand settings, runtime and web assets are bundled. The Pages workflow runs offline tests on main before publishing. Changes to server secrets and local databases are excluded.
 
 ## Deployment and limits
 

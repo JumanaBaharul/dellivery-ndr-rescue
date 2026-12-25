@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id), phone=location.pathname==='/chat', form=document.querySelector('form')
+const $=id=>document.getElementById(id), phone=window.demoRequest?location.search==='?chat':location.pathname==='/chat', form=document.querySelector('form')
 let id=phone?location.hash.slice(1):'',rows=[],state='',last='',busy=false,loading=false,page='all',snapshot='',filterLang=''
 const titles={CUSTOMER_NOT_REACHABLE:'Unreachable',ADDRESS_ISSUE:'Address issue',FUTURE_DELIVERY_REQUESTED:'Later delivery',COD_NOT_READY:'Cash unavailable',CUSTOMER_REFUSED:'Refused'}
 const languages={en:'English',hi:'Hindi',ta:'Tamil',hinglish:'Hinglish'}
@@ -22,11 +22,34 @@ const shapes={
 }
 const icon=(key,size=17)=>'<svg width="'+size+'" height="'+size+'" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+shapes[key]+'"/></svg>'
 document.querySelectorAll('[data-icon]').forEach(x=>x.outerHTML=icon(x.dataset.icon))
+if(window.demoRequest){
+ const banner=document.createElement('div')
+ banner.className='preview'
+ banner.textContent='Interactive demo · Simulated TMS · Use fictional details only'
+ if(!phone){
+  const resetButton=document.createElement('button')
+  resetButton.textContent='Reset demo'
+  resetButton.onclick=async()=>{
+   if(confirm('Reset the sample shipments in this browser?')){
+    await navigator.locks.request('dellivery-ndr:review:v1',()=>localStorage.removeItem('dellivery-ndr:review:v1'))
+    location.reload()
+   }
+  }
+  banner.append(resetButton)
+ }
+ document.body.prepend(banner)
+}
 if(phone){document.body.className='phone';document.title='Dellivery · Delivery support'}
 for(let s of ['Waiting','Active','Human','Writing','Rescued','Returned','Stopped','Closed']) $('status').add(new Option(statusNames[s]||s,s))
 for(let [k,v] of Object.entries(titles)) $('reason').add(new Option(v,k))
 function error(e){$('error').hidden=false;$('error').textContent=e.message}
 async function api(path,data){
+ if(window.demoRequest){
+  const {status,body}=await window.demoRequest('/api/'+(phone?'chat':'ops')+path,data)
+  if(status===422)throw Error('Offer delivery assistance only.')
+  if(status!==200)throw Error('This sample chat is unavailable. Open it from the inbox in the same browser.')
+  return body
+ }
  const headers={'Content-Type':'application/json'}
  if(!phone)headers['X-Ops-Token']=sessionStorage.ops||''
  const r=await fetch('/api/'+(phone?'chat':'ops')+path,{method:data?'POST':'GET',headers,body:JSON.stringify(data)})
@@ -107,7 +130,7 @@ async function view(){
  $('avatar').innerHTML=phone?icon('box',21):esc(c.brand[0])
  if(!phone)$('avatar').style.cssText='background:'+tint(c.brand)
  $('detail').textContent=phone?c.awb+' · '+(statusNames[state]||state):c.awb+' · '+languages[r.lang]
- $('link').href='/chat#'+id;$('link').hidden=phone
+ $('link').href=(window.demoRequest?'./?chat#':'/chat#')+id;$('link').hidden=phone
  $('take').hidden=phone||!['Human','Active','Waiting'].includes(state)
  $('take').textContent=state==='Human'?'Resume assistant':'Take over'
  form.hidden=phone?state==='Stopped':state!=='Human'

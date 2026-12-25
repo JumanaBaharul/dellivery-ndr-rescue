@@ -113,3 +113,7 @@ main{margin:14px auto}.hero{padding:18px}.hero h1{font-size:20px}.eyebrow{displa
 .person{flex-wrap:wrap;padding:12px;gap:7px}.person .fill{min-width:110px}.person .btn{font-size:11px;padding:8px}
 #insights{grid-template-columns:1fr}.chart{padding:17px}.bar{font-size:12px}
 }
+
+.preview{background:#172450;color:#eef2ff;text-align:center;font-size:12px;padding:8px}
+.preview button{color:#d3ff71;margin-left:14px;text-decoration:underline;font-size:12px}
+.phone:has(.preview) .workspace,.phone:has(.preview) #thread{height:calc(100dvh - 38px)}
