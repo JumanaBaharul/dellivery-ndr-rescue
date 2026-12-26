@@ -16,6 +16,13 @@ def today():
     return dt.datetime.now(IST).date()
 
 
+def delivery_dates(now=None):
+    """The same IST calendar governs suggestions, proposals and confirmation."""
+    start = now or today()
+    days = (start + dt.timedelta(days=i) for i in range(4))
+    return [day.isoformat() for day in days if day.weekday() != 6]
+
+
 def say(c, key):
     return COPY[key][c['lang']].format(brand=c['brand'])
 
@@ -155,7 +162,9 @@ def turn(c, text, check, now=None):
     yes = has(r'^(yes|yeah|yep|ok(?:ay)?|confirm(?:ed)?|correct|sure|haan?|han|theek hai|हाँ|हां|जी|सही|ஆம்|சரி|ஆமாம்)[\s,.!।]*(?:correct|please|confirm|sahi hai|kar do|go ahead|सही है|சரி)?[\s,.!।]*$')
     no = has(r"^(no|nope|nahi|नहीं|இல்லை)[.!। ]*$")
     if pending and yes:
-        if pending[0]=='reattempt' and pending[1]['date'] < str(now):
+        if pending[0]=='reattempt' and pending[1]['date'] not in delivery_dates(now):
+            c.pop('date', None)
+            c.pop('slot', None)
             return say(c,'when')
         return tuple(pending)
     if pending and no:
@@ -186,11 +195,8 @@ def turn(c, text, check, now=None):
             c['date'] = iso.group() if iso else str(now+dt.timedelta(days=offset))
         if not c.get('date'):
             return say(c,'when')
-        try:
-            date = dt.date.fromisoformat(c['date'])
-            if not 0 <= (date-now).days <= 3 or date.weekday()==6:
-                raise ValueError
-        except ValueError:
+        date = c['date']
+        if date not in delivery_dates(now):
             c.pop('date',None)
             c.pop('slot',None)
             return say(c,'when')

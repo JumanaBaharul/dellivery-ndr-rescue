@@ -1,5 +1,13 @@
 const $=id=>document.getElementById(id), phone=window.demoRequest?location.search==='?chat':location.pathname==='/chat', form=document.querySelector('form')
 let id=phone?location.hash.slice(1):'',rows=[],state='',last='',busy=false,loading=false,page='all',snapshot='',filterLang=''
+let oldestFirst=false,revision=null,draftRevision=null,selectedDate=''
+const openStates=new Set(['Waiting','Active','Human','Writing'])
+function ageLabel(row){
+ if(!openStates.has(row.state))return ''
+ const mins=Math.max(0,Math.floor((Date.now()/1000-row.start)/60))
+ const age=mins<1?'Just now':mins<60?mins+'m':Math.floor(mins/60)+'h '+mins%60+'m'
+ return '<span class="age '+(mins>=120?'overdue':'')+'" title="Time since outreach">'+age+'</span>'
+}
 const titles={CUSTOMER_NOT_REACHABLE:'Unreachable',ADDRESS_ISSUE:'Address issue',FUTURE_DELIVERY_REQUESTED:'Later delivery',COD_NOT_READY:'Cash unavailable',CUSTOMER_REFUSED:'Refused'}
 const languages={en:'English',hi:'Hindi',ta:'Tamil',hinglish:'Hinglish'}
 const statusNames={Human:'Escalated',Writing:'Syncing'}
@@ -44,8 +52,10 @@ for(let s of ['Waiting','Active','Human','Writing','Rescued','Returned','Stopped
 for(let [k,v] of Object.entries(titles)) $('reason').add(new Option(v,k))
 function error(e){$('error').hidden=false;$('error').textContent=e.message}
 async function api(path,data){
+ const changed='This conversation changed. Check the latest message before replying.'
  if(window.demoRequest){
   const {status,body}=await window.demoRequest('/api/'+(phone?'chat':'ops')+path,data)
+  if(status===409)throw Error(changed)
   if(status===422)throw Error('Offer delivery assistance only.')
   if(status!==200)throw Error('This sample chat is unavailable. Open it from the inbox in the same browser.')
   return body
@@ -54,6 +64,7 @@ async function api(path,data){
  if(!phone)headers['X-Ops-Token']=sessionStorage.ops||''
  const r=await fetch('/api/'+(phone?'chat':'ops')+path,{method:data?'POST':'GET',headers,body:JSON.stringify(data)})
  if(r.status===401){let token=prompt('Operations access token');if(token){sessionStorage.ops=token;return api(path,data)} clearInterval(timer);throw Error('Reload to sign in.')}
+ if(r.status===409)throw Error(changed)
  if(!r.ok)throw Error(r.status===422?'Offer delivery assistance only.':r.status===404?'Conversation not found.':'Request failed. Check the connection and shipment status.')
  return r.json()
 }
@@ -63,14 +74,19 @@ const tint=name=>colors[({Wakefit:0,boAt:1,Plum:2,Bewakoof:3,Mamaearth:4})[name]
 function list(){
  const query=$('search').value.toLowerCase().trim()
  const hits=rows.filter(r=>(!filterLang||r.lang===filterLang)&&(!$('status').value||r.state===$('status').value)&&(!$('reason').value||r.reason===$('reason').value)&&[r.brand,r.city,r.awb].join(' ').toLowerCase().includes(query))
+ const open=hits.filter(r=>openStates.has(r.state))
+ $('openCount').textContent=open.length
+ $('recent').setAttribute('aria-pressed',String(!oldestFirst))
+ $('oldest').setAttribute('aria-pressed',String(oldestFirst))
+ if(oldestFirst)hits.splice(0,hits.length,...open.sort((a,b)=>a.start-b.start))
  $('count').textContent=hits.length
  $('queue').textContent=page==='human'?'Escalations':filterLang?languages[filterLang]:'Conversations'
- $('reset').hidden=!(query||$('status').value||$('reason').value||filterLang)
+ $('reset').hidden=!(query||$('status').value||$('reason').value||filterLang||oldestFirst)
  if(!hits.some(r=>r.id===id)){
   if(id&&document.body.classList.contains('open'))document.body.classList.remove('open')
   id=hits[0]?.id||'';$('message').value=''
  }
- $('list').innerHTML=hits.map(r=>'<button class="ticket '+(id===r.id?'active':'')+'" data-id="'+r.id+'"><span class="stamp" style="background:'+tint(r.brand)+'">'+esc(r.brand[0])+'</span><span class="fill"><span class="row between"><b>'+esc(r.brand)+'</b>'+pill(r.state)+'</span><small>'+esc(titles[r.reason])+' · '+esc(r.city)+'</small><span class="code">'+esc(r.awb)+'</span></span></button>').join('')||'<p style="padding:20px">No matching shipments</p>'
+ $('list').innerHTML=hits.map(r=>'<button class="ticket '+(id===r.id?'active':'')+'" data-id="'+r.id+'"><span class="stamp" style="background:'+tint(r.brand)+'">'+esc(r.brand[0])+'</span><span class="fill"><span class="row between"><b>'+esc(r.brand)+'</b>'+pill(r.state)+'</span><small>'+esc(titles[r.reason])+' · '+esc(r.city)+'</small><span class="row between"><span class="code">'+esc(r.awb)+'</span>'+ageLabel(r)+'</span></span></button>').join('')||'<p style="padding:20px">No matching shipments</p>'
  $('thread').hidden=$('rail').hidden=!id
  $('empty').hidden=!!id
 }
@@ -84,34 +100,60 @@ function rail(c,r){
  COD_NOT_READY:'Offer a prepaid link or another delivery slot. The TMS sends the payment link.',
  CUSTOMER_REFUSED:'Check whether the customer still wants the parcel. Only return it after confirmation.'
  }
- const confirmation=c.events.at(-1)?.role==='agent'&&c.events.at(-1).text.includes(' — ')
+ const confirmation=c.confirmation
  $('hint').hidden=!['Human','Active','Waiting'].includes(state)
  $('hint').innerHTML='<b>'+icon('spark',15)+(confirmation?'Awaiting confirmation':state==='Human'?'Suggested next step':'Recovery plan')+'</b>'+(confirmation?'The customer can confirm or correct the proposal. No change has been submitted yet.':instructions[r.reason])
  const steps=c.events.map((e,i)=>{
  const label=i===0?'Delivery attempt failed':e.role==='system'?e.text:e.role==='agent'?(i===1?'Outreach sent':'Assistant replied'):e.role==='customer'?'Customer replied':'Desk replied'
  return '<div class="step">'+esc(label)+'<time>'+new Date(e.at*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' · '+clock(e)+'</time></div>'
  }).join('')
+ if(c.booking)fields.push(['Booked slot',formatDay(c.booking.date,'en')+' · '+c.booking.slot+' IST'])
  $('rail').innerHTML='<section><h2>'+icon('box',19)+'Shipment details</h2><div class="issue"><small>Failure reason</small><b>'+esc(titles[r.reason])+'</b></div>'+fields.map(([a,b])=>'<div class="field"><span>'+a+'</span><b>'+esc(b)+'</b></div>').join('')+'<div class="field">Status'+pill(state)+'</div></section><section><h2>'+icon('pulse',19)+'Activity timeline</h2>'+steps+'</section>'
 }
+function formatDay(date,lang){
+ const locale={en:'en-IN',hinglish:'en-IN',hi:'hi-IN',ta:'ta-IN'}[lang]
+ return new Intl.DateTimeFormat(locale,{weekday:'short',month:'short',day:'numeric',timeZone:'Asia/Kolkata'}).format(new Date(date+'T12:00:00+05:30'))
+}
 function suggestions(c){
- const e=c.events.at(-1)
- const t=e?.text||''
- const lang=/[஀-௿]/.test(t)?3:/[ऀ-ॿ]/.test(t)?2:/Aap|Haan|bhejein|chahiye|parcel ke/i.test(t)?1:0
- const sets=[
-  ['Tomorrow morning','Tomorrow evening','Day after tomorrow afternoon'],
-  ['Kal subah','Kal shaam','Parso dopahar'],
-  ['कल सुबह','कल शाम','परसों दोपहर'],
-  ['நாளை காலை','நாளை மாலை','நாளை மறுநாள் மதியம்']]
- let options=[]
- if(e?.role==='agent'&&['Waiting','Active'].includes(state)){
-  if(/ — /.test(t)) options=[['Yes','No'],['Haan','Nahi'],['हाँ','नहीं'],['ஆம்','இல்லை']][lang]
-  else if(/morning|subah|सुबह|காலை/i.test(t)) options=sets[lang]
-  else if(/payment link|भुगतान लिंक|கட்டண இணைப்பு/i.test(t))options=[['Pay online'],['Online pay karna hai'],['ऑनलाइन भुगतान'],['ஆன்லைன்']][lang].concat(sets[lang][0])
+ const quick=$('quick')
+ const lang=c.language
+ const text={
+  en:['Yes','No','Pay online','Choose a delivery slot','Delivery booked'],
+  hi:['हाँ','नहीं','ऑनलाइन भुगतान','डिलीवरी का समय चुनें','डिलीवरी तय हो गई'],
+  ta:['ஆம்','இல்லை','ஆன்லைன்','விநியோக நேரத்தைத் தேர்ந்தெடுக்கவும்','விநியோகம் உறுதியானது'],
+  hinglish:['Haan','Nahi','Online pay karna hai','Delivery ka time chunein','Delivery confirm ho gayi']
+ }[lang]
+ const reply=(label,message=label)=>'<button class="chip" data-reply="'+esc(message)+'">'+esc(label)+'</button>'
+ const slotName=key=>({en:['Morning','Afternoon','Evening'],hi:['सुबह','दोपहर','शाम'],ta:['காலை','மதியம்','மாலை'],hinglish:['Subah','Dopahar','Shaam']})[lang][['morning','afternoon','evening'].indexOf(key)]
+ let html=''
+ if(c.booking){
+  html='<div class="receipt">'+icon('check',24)+'<div><b>'+text[4]+'</b><br>'+formatDay(c.booking.date,lang)+' · '+slotName(c.booking.slot)+' IST</div></div>'
+ }else if(c.confirmation){
+  html=reply(text[0])+reply(text[1])
+ }else{
+  if(c.canPay)html+=reply(text[2])
+  if(c.dates?.length){
+   const todayIST=new Date(Date.now()+19800000).toISOString().slice(0,10)
+   const date=[selectedDate,c.preferred,...c.dates.filter(d=>d>todayIST),...c.dates].find(d=>c.dates.includes(d))
+   const days=c.dates.map(d=>'<button data-day="'+d+'" aria-pressed="'+(d===date)+'">'+formatDay(d,lang)+'</button>').join('')
+   const slots=Object.entries(c.slots).map(([key,value])=>reply(slotName(key),date+' '+value)).join('')
+   html+='<section class="picker"><div class="row between"><b>'+text[3]+'</b><small>IST</small></div><div class="days">'+days+'</div><div class="slots">'+slots+'</div></section>'
+  }
  }
- const weekday=new Date(Date.now()+19800000).getUTCDay()
- options=options.filter(x=>!sets[lang].includes(x)||(weekday+(sets[lang].indexOf(x)===2?2:1))%7!==0)
- $('quick').hidden=!options.length
- $('quick').innerHTML=options.map(x=>'<button class="chip">'+x+'</button>').join('')
+ quick.innerHTML=html
+ quick.hidden=!html
+ quick.onclick=e=>{
+  const button=e.target.closest('button')
+  if(!button||busy)return
+  if(button.dataset.day){
+   selectedDate=button.dataset.day
+   suggestions(c)
+   quick.querySelector('[aria-pressed=true]').focus()
+  }else if(button.dataset.reply){
+   selectedDate=''
+   act('messages',button.dataset.reply)
+  }
+ }
 }
 async function view(){
  if(!id)return
@@ -125,6 +167,7 @@ async function view(){
  const c=await api('/'+id)
  if(old!==id)return
  state=c.state
+ revision=c.revision
  const r=rows.find(r=>r.id===id)
  $('name').textContent=phone?'Dellivery · '+c.brand:c.brand
  $('avatar').innerHTML=phone?icon('box',21):esc(c.brand[0])
@@ -141,7 +184,7 @@ async function view(){
  $('send').setAttribute('aria-label',closed?'Stop future messages':'Send')
  $('note').hidden=state==='Human'
  $('note').innerHTML=icon('spark',18)+(state==='Writing'?'Waiting for TMS confirmation.':$('take').hidden?'Conversation complete.':'Assistant active · Take over to reply directly.')
- const box=$('events'),stamp=id+c.events.length+state
+ const box=$('events'),stamp=id+c.events.length+state+(c.dates||[]).join()
  if(stamp===last)return
  last=stamp
  if(!phone)rail(c,r);else suggestions(c)
@@ -167,7 +210,7 @@ async function refresh(){
  loading=true
  try{
  if(!phone){
- const d=await api(''),next=JSON.stringify(d)
+ const d=await api(''),next=JSON.stringify(d)+Math.floor(Date.now()/60000)
  if(next!==snapshot){
  snapshot=next;rows=d.rows
  $('mode').innerHTML='<span class="dot"></span>'+(d.live?'TMS sandbox':'Demo mode')
@@ -181,6 +224,7 @@ async function refresh(){
 }
 function navigate(key,field='',value=''){
  if(busy)return
+ oldestFirst=false
  page=key
  document.body.classList.remove('open')
  for(const k of ['all','human','analytics'])$(k).classList.toggle('on',key===k)
@@ -193,6 +237,14 @@ function navigate(key,field='',value=''){
  if(key==='analytics')analytics()
  else{list();view().catch(error)}
 }
+function changeSort(oldest){
+ oldestFirst=oldest
+ list()
+ $('list').scrollTop=0
+ view().catch(error)
+}
+$('recent').onclick=()=>changeSort(false)
+$('oldest').onclick=()=>changeSort(true)
 $('insights').onclick=e=>{const b=e.target.closest('button');if(b)navigate('all',b.dataset.key,b.dataset.value)}
 $('list').onclick=e=>{
  const b=e.target.closest('button')
@@ -213,13 +265,18 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();navigate('all');$('search').focus()
  }
 })
-async function act(op,text){
+$('message').addEventListener('input',()=>{
+ if(!phone)return
+ draftRevision=$('message').value.trim()?(draftRevision??revision):null
+})
+async function act(op,text,seen=revision){
  if(busy)return
  busy=true;$('send').disabled=true;$('error').hidden=true
  const target=id
  try{
-  await api('/'+target+'/'+op,{text})
+  await api('/'+target+'/'+op,phone?{text,revision:seen}:{text})
   if(target===id){
+   draftRevision=null
    $('message').value=''
    if(op==='resume'||op==='take'){
     page='all';$('all').classList.add('on');$('human').classList.remove('on')
@@ -227,12 +284,11 @@ async function act(op,text){
     snapshot=''
    }
   }
- }catch(e){error(e)}
+ }catch(e){draftRevision=null;error(e)}
  finally{busy=false;$('send').disabled=false;refresh()}
 }
-$('quick').onclick=e=>{if(e.target.closest('button'))act('messages',e.target.textContent)}
 $('take').onclick=()=>act(state==='Human'?'resume':'take')
-form.onsubmit=e=>{e.preventDefault();act(phone?'messages':'send',$('message').hidden?'STOP':$('message').value)}
+form.onsubmit=e=>{e.preventDefault();act(phone?'messages':'send',$('message').hidden?'STOP':$('message').value,draftRevision??revision)}
 const timer=setInterval(()=>{if(!document.hidden)refresh()},3500)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
 refresh()

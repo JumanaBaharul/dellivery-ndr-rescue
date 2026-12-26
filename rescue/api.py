@@ -70,6 +70,9 @@ class Handler(BaseHTTPRequestHandler):
             before = len(c['events'])
             if post:
                 text = data.get('text','').strip()
+                if (op=='/messages' and route=='chat' and not agent.optout(text)
+                        and data.get('revision',before) != before):
+                    return self.send({'error':'Conversation changed. Review the latest reply.'},409)
                 if op=='/messages' and text:
                     desk.process(c,text)
                 elif route!='ops' or desk.blocked(c):
@@ -89,8 +92,7 @@ class Handler(BaseHTTPRequestHandler):
                 else: return self.send({},409)
                 return self.send(dict(messages=[dict(text=e['text']) for e in c['events'][before:] if e['role']=='agent']))
             if route=='eval/conversations': return self.send({},404)
-            return self.send(dict(state='Stopped' if desk.blocked(c) else c['state'],brand=c['brand'],awb=c['awb'],
-                                  events=[e for e in c['events'] if route=='ops' or e['role']!='system']))
+            return self.send(desk.conversation_view(c, operator=route=='ops'))
 
     def do_GET(self):
         try: self.route()

@@ -117,3 +117,20 @@ main{margin:14px auto}.hero{padding:18px}.hero h1{font-size:20px}.eyebrow{displa
 .preview{background:#172450;color:#eef2ff;text-align:center;font-size:12px;padding:8px}
 .preview button{color:#d3ff71;margin-left:14px;text-decoration:underline;font-size:12px}
 .phone:has(.preview) .workspace,.phone:has(.preview) #thread{height:calc(100dvh - 38px)}
+
+.queue-tabs{display:flex;border-radius:10px;background:#f1f3f8;padding:3px;gap:4px;margin-top:13px}
+.queue-tabs button{flex:1;min-height:31px;font-size:12px;color:#566581;border-radius:8px}
+.queue-tabs button[aria-pressed=true]{background:white;color:#3247c4;box-shadow:0 1px 4px #15264c16}
+#openCount{font-size:11px;font-variant-numeric:tabular-nums}
+.age{font-size:11px;color:#697996;font-variant-numeric:tabular-nums}
+.age.overdue{color:#ad3d20;font-weight:650}
+#quick{flex-shrink:0;max-height:42dvh}
+.picker,.receipt{width:100%;padding:14px;background:#fff;border-radius:16px;box-shadow:0 1px 6px #26383212}
+.picker b,.receipt{color:#105f51;font-size:13px}
+.days,.slots{display:flex;gap:6px;margin-top:10px}
+.days button,.slots button{white-space:normal;flex:1;font-size:12px;padding:9px 4px;line-height:1.4;border-radius:10px;min-height:40px}
+.days button{background:#f1f5f4;color:#42615c}
+.days button[aria-pressed=true]{background:#076554;color:white}
+.slots button:hover{background:#e3f7ee;color:#046654}
+.receipt{display:flex;gap:12px;align-items:center;line-height:1.7}
+.receipt svg{color:#0c8868}

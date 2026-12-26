@@ -15,19 +15,37 @@ SCENARIO = """
 <script>
 async function run(){
   const desk=document.querySelector('#desk'), chat=document.querySelector('#chat')
-  const until=async fn=>{while(!fn())await new Promise(r=>setTimeout(r,100))}
+  const until=async fn=>{
+    while(!fn()){
+      document.querySelector('#result').textContent=String(fn)+' '+(chat.contentDocument?.querySelector('#error')?.textContent||'')
+      await new Promise(r=>setTimeout(r,200))
+    }
+  }
   await until(()=>desk.contentDocument.querySelector('.ticket.active'))
   const api=desk.contentWindow.demoRequest
   const rows=(await api('/api/ops')).body.rows
   if(rows.length!==15)throw Error('Missing samples')
-  const [a,b]=rows.filter(r=>r.state==='Waiting')
+  const a=rows.find(r=>r.state==='Waiting'&&r.reason==='FUTURE_DELIVERY_REQUESTED'&&r.lang==='ta')
+  const b=rows.find(r=>r.state==='Waiting'&&r.id!==a.id)
+  desk.contentDocument.querySelector('#oldest').click()
+  const openIds=[...desk.contentDocument.querySelectorAll('.ticket')].map(e=>e.dataset.id)
+  const expected=rows.filter(r=>['Human','Active','Waiting','Writing'].includes(r.state))
+                     .sort((a,b)=>a.start-b.start).map(r=>r.id)
+  if(openIds.join()!==expected.join())throw Error('Incorrect open queue order')
+  desk.contentDocument.querySelector('#recent').click()
   chat.src='./?chat#'+a.id
   await until(()=>chat.contentDocument.querySelector('.chip'))
-  const send=text=>chat.contentWindow.demoRequest('/api/chat/'+a.id+'/messages',{text})
-  await send(chat.contentDocument.querySelector('.chip').textContent)
-  await send('Yes')
+  const day=chat.contentDocument.querySelectorAll('[data-day]')[1]
+  day.click()
+  const choice=chat.contentDocument.querySelector('.slots .chip')
+  if(!choice.dataset.reply.startsWith(day.dataset.day))throw Error('Incorrect slot date')
+  choice.click()
+  await until(()=>chat.contentDocument.querySelectorAll('#quick > button.chip').length===2)
+  chat.contentDocument.querySelector('.chip').click()
+  await until(()=>chat.contentDocument.querySelector('.receipt'))
   const view=async row=>(await api('/api/ops/'+row.id)).body
-  if((await view(a)).state!=='Rescued')throw Error('Reschedule failed')
+  const booked=await view(a)
+  if(booked.state!=='Rescued'||booked.booking?.date!==day.dataset.day)throw Error('Reschedule failed')
   await api('/api/ops/'+b.id+'/take',{})
   await api('/api/ops/'+b.id+'/send',{text:'How can I help?'})
   if((await view(b)).events.at(-1).role!=='human')throw Error('Takeover failed')
@@ -61,9 +79,9 @@ if __name__ == '__main__':
         try:
             page = subprocess.run([chrome, '--incognito', '--headless', '--disable-gpu',
                                    '--no-first-run', '--user-data-dir='+tmp, '--dump-dom',
-                                   '--virtual-time-budget=240000', f'http://127.0.0.1:{http.server_port}/check'],
+                                   '--virtual-time-budget=600000', f'http://127.0.0.1:{http.server_port}/check'],
                                   capture_output=True, timeout=90, check=True)
-            assert b'<output id="result">BROWSER_OK</output>' in page.stdout, page.stdout[:400]
+            assert b'<output id="result">BROWSER_OK</output>' in page.stdout, page.stdout[:850]
             print('PASS browser demo, cross-tab reschedule and operator takeover')
         finally:
             http.shutdown()

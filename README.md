@@ -10,6 +10,12 @@ No login required. Allow a few seconds for the Python runtime to load. Select a 
 
 GitHub Pages runs the Python agent and SQLite locally in your browser via Pyodide. Only use fictional details. Other browser profiles cannot see your sample chats. The demo uses simulated TMS responses and processes reminders while open. For the server-side evaluation hooks, use the Python deployment described below.
 
+### What to try in the inbox
+
+- **Oldest open** sorts unresolved shipments by time since outreach. The age turns red after two hours as a review cue. The pilot target is a median across shipments.
+- In **Customer chat**, pick a day and a slot. Dates follow India time and skip Sundays. The customer still has to confirm before the request goes through.
+- Check the booked date and slot on the customer receipt and in Shipment details. An uncertain write stays pending until acceptance. A stale browser confirmation is rejected if the conversation has changed.
+
 ## Project layout
 
 | Path | Responsibility |

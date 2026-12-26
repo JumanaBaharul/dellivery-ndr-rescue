@@ -26,6 +26,45 @@ class Rescue(unittest.TestCase):
     def say(self,text):
         desk.process(self.c,text)
 
+    def test_delivery_calendar_skips_sunday_and_crosses_year(self):
+        self.assertEqual(agent.delivery_dates(datetime.date(2026, 12, 26)),
+                         ['2026-12-26', '2026-12-28', '2026-12-29'])
+        self.assertEqual(agent.delivery_dates(datetime.date(2026, 12, 31)),
+                         ['2026-12-31', '2027-01-01', '2027-01-02'])
+
+    def test_all_localized_picker_slots_round_trip(self):
+        for language in agent.LANG:
+            self.c['lang'] = language
+            metadata = desk.conversation_view(self.c)
+            self.assertNotIn('key', metadata)
+            for slot, word in metadata['slots'].items():
+                with self.subTest(language=language, slot=slot):
+                    trial = dict(self.c)
+                    agent.turn(trial, metadata['dates'][1]+' '+word, None)
+                    self.assertEqual(trial['pending'][1]['slot'],slot)
+                    self.assertEqual(trial['pending'][1]['date'],metadata['dates'][1])
+
+    def test_receipt_only_after_accepted_write(self):
+        self.say('tomorrow afternoon')
+        proposed = desk.conversation_view(self.c)
+        self.assertEqual(proposed['confirmation'], 'reattempt')
+        self.assertNotIn('booking', proposed)
+        self.assertNotIn('dates', proposed)
+        with patch('rescue.tms.call', side_effect=[TimeoutError, {}]):
+            self.say('yes')
+            self.assertNotIn('booking', desk.conversation_view(self.c))
+            desk.maintain(self.c, self.c['retry']+1)
+        self.assertEqual(desk.conversation_view(self.c)['booking'],
+                         dict(date='2026-12-22',slot='afternoon'))
+
+    def test_expired_proposal_is_never_written(self):
+        self.say('today evening')
+        with patch('rescue.agent.today',return_value=datetime.date(2026,12,22)), patch('rescue.tms.call') as call:
+            self.say('yes')
+            call.assert_not_called()
+            self.assertFalse(self.c.get('pending'))
+            self.assertNotIn('2026-12-21',desk.conversation_view(self.c)['dates'])
+
     def test_lost_response(self):
         accepted = set()
         def remote(key,path,payload,token):

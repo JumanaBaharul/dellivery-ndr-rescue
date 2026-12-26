@@ -1,10 +1,14 @@
 """Verify the shared web shell and restrict static access to public assets."""
+import json
+import tempfile
 import threading
+from pathlib import Path
+from unittest.mock import patch
 import unittest
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
-from rescue import api
+from rescue import api, desk
 
 
 class WebAssets(unittest.TestCase):
@@ -32,3 +36,27 @@ class WebAssets(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(HTTPError) as error:
                 urlopen(self.base + path, timeout=5)
             self.assertEqual(error.exception.code, 404)
+
+    def test_outdated_confirmation_cannot_approve_replacement(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(desk, 'DB', str(Path(tmp)/'chat.db')):
+            desk.init()
+            chat = desk.create(dict(brand='Sample', awb='A', ndr_id='N', customer={},
+                                    address={'city':'Delhi'}, reason_code='CUSTOMER_NOT_REACHABLE'))
+            path = self.base + '/api/chat/' + chat['id']
+            def send(text, revision):
+                request = Request(path+'/messages', json.dumps(dict(text=text, revision=revision)).encode(),
+                                  {'Content-Type':'application/json'})
+                with urlopen(request, timeout=5) as response:
+                    return json.load(response)
+
+            dates = desk.conversation_view(chat)['dates']
+            send(dates[0]+' morning', len(chat['events']))
+            with urlopen(path, timeout=5) as response:
+                previous = json.load(response)['revision']
+            send(dates[1]+' afternoon', previous)
+            with self.assertRaises(HTTPError) as error:
+                send('yes', previous)
+            self.assertEqual(error.exception.code,409)
+            self.assertEqual(desk.get(chat['id'])['state'],'Active')
+            send('STOP', previous)
+            self.assertEqual(desk.get(chat['id'])['state'],'Stopped')

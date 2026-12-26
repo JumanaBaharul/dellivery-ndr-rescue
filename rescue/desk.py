@@ -110,6 +110,8 @@ def finish(c):
     else:
         c.update(state={'opt-out':'Stopped','rto':'Returned'}.get(action,'Rescued'),
                  end=time.time(),outcome=action)
+        if action == 'reattempt':
+            c['booking'] = {k: payload[k] for k in ('date', 'slot')}
         event(c,'system',('TMS' if c['key'] else 'Simulation')+' accepted · '+action)
         if not blocked(c): event(c,'agent',agent.say(c,'done'))
     c.pop('job')
@@ -200,6 +202,30 @@ def loop(fn,delay):
         time.sleep(delay)
 
 
+def conversation_view(c, operator=False):
+    """Expose only public action metadata. Never serialize credentials or the job."""
+    state = 'Stopped' if blocked(c) else c['state']
+    pending = c.get('pending') if state == 'Active' else None
+    result = dict(state=state, brand=c['brand'], awb=c['awb'], language=c['lang'],
+                  revision=len(c['events']), confirmation=pending[0] if pending else None,
+                  events=[e for e in c['events'] if operator or e['role'] != 'system'])
+    if state == 'Rescued' and c.get('booking'):
+        result['booking'] = c['booking']
+    if pending or state not in ('Active', 'Waiting'):
+        return result
+    actions = CONFIG.get(c['brand'], {}).get('actions', ['reattempt', 'payment-mode'])
+    if 'payment-mode' in actions and c['reason'] == 'COD_NOT_READY':
+        result['canPay'] = True
+    if 'reattempt' in actions and not c.get('fields') and (
+        c['reason'] in ('CUSTOMER_NOT_REACHABLE', 'FUTURE_DELIVERY_REQUESTED', 'COD_NOT_READY')
+        or c.get('date') or c.get('slot') or c['events'][-1]['text'].endswith(agent.say(c, 'when'))
+    ):
+        result['dates'] = agent.delivery_dates()
+        result['preferred'] = c.get('date')
+        result['slots'] = {slot: agent.say(c, slot) for slot in ('morning', 'afternoon', 'evening')}
+    return result
+
+
 def dashboard():
     with closing(db()) as d:
         rows = [json.loads(x[0]) for x in d.execute('SELECT body FROM chats WHERE scope=?',(SPACE,))]
@@ -211,7 +237,7 @@ def dashboard():
              str(round(statistics.median(c['end']-c['start'] for c in resolved)/60,1))+'m' if resolved else '—',
              '₹%.2f'%(sent*float(os.getenv('MESSAGE_INR','.35'))/saved) if saved else '—']
     return dict(stats=stats,live=bool(KEY),rows=[
-        {k:c[k] for k in ('awb','id','state','brand','reason','city','lang')}
+        {k:c[k] for k in ('awb','id','state','brand','reason','city','lang','start')}
         for c in sorted(rows,key=lambda c:-c['events'][-1]['at'])])
 
 
