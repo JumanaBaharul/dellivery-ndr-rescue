@@ -2,16 +2,14 @@ services:
   - type: web
     name: dellivery-ndr-rescue
     runtime: docker
-    plan: starter
+    branch: render-free
+    plan: free
     healthCheckPath: /health
-    disk:
-      name: rescue-data
-      mountPath: /data
-      sizeGB: 1
+    autoDeployTrigger: off
     envVars:
-      - key: OPS_TOKEN
-        generateValue: true
       - key: ENABLE_EVAL
         value: "1"
-      - key: TMS_API_KEY
-        sync: false
+      - key: PUBLIC_DEMO
+        value: "1"
+      - key: DB
+        value: /tmp/rescue.db

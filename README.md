@@ -1,5 +1,9 @@
 # Dellivery NDR Rescue
 
+[Deploy this free Render blueprint](https://render.com/deploy?repo=https://github.com/JumanaBaharul/dellivery-ndr-rescue/tree/render-free)
+
+This branch deploys one free web service. Each visitor gets a separate fictional inbox. Use the service root URL for review and submit sandbox credentials only through the evaluator API. No paid disk, account-wide TMS key or operator login is needed for this configuration.
+
 Recover failed deliveries through multilingual customer chat, with a live desk for operations. Built for the Dellivery pilot using Python 3.11+ and the standard library. No external model account or frontend build required.
 
 [Architecture and data model](ARCHITECTURE.md) · [Configuration template](.env.example) · [Discovery and rollout](docs/discovery.md) · [TMS sandbox](https://d2fx6o52qv8n2b.cloudfront.net/)
@@ -58,7 +62,7 @@ On macOS or Linux run `python3 server.py` in the clone. The Python entry point r
 | Customer chat | Select a shipment and click Customer chat. Anyone with that link can reply. No account required. |
 | Automated evaluator | Enable ENABLE_EVAL=1 on the deployment. Supply the evaluator tenant key in the start request. No ops login required. |
 
-**Reviewer access**. The public browser demo and the server evaluation URL serve different purposes. GitHub Pages cannot accept evaluator POST requests. The public Python API deployment is still pending.
+**Reviewer access**. The public browser demo and the server evaluation URL serve different purposes. GitHub Pages cannot accept evaluator POST requests. Use the Render service root for evaluation, not the Pages URL.
 
 ## Feature status
 
@@ -73,7 +77,7 @@ On macOS or Linux run `python3 server.py` in the clone. The Python entry point r
 | G1 Evaluation and cost | Implemented | Replay harness and estimated outbound cost per accepted rescue |
 | G2 Brand controls | Partial | Prefix, language and action allowlists. No general tone rewriting. |
 | Bonus | Partial | PIN serviceability, native Hindi and Tamil. No outbound voice. |
-| Hosting | Browser demo | GitHub Pages for interactive review. Separate Python host required for TMS API tests. |
+| Hosting | Browser demo | GitHub Pages for interactive review. The Render blueprint enables the Python evaluation API. |
 
 ## AI usage log
 
@@ -103,7 +107,7 @@ The desk polls 50 open records per page and repeats five minutes after each scan
 |---|---|---|
 | HOST / PORT | 127.0.0.1 / 8080 | Local bind and port |
 | DB | rescue.db | SQLite file, use persistent storage |
-| OPS_TOKEN | empty | Desk login token, required outside loopback |
+| OPS_TOKEN | empty | Desk login token, required outside loopback except in isolated public demo mode |
 | TMS_API_KEY | empty | Sandbox polling tenant, otherwise demo |
 | ENABLE_EVAL | 0 | Set to 1 to expose evaluator routes |
 | REMINDER_SECONDS | 1800 | Interval until reminder, then until escalation |
@@ -170,6 +174,6 @@ Use Python 3.12 and run `python tools/build_demo.py`, then `python -m http.serve
 
 ## Deployment and limits
 
-Use the Dockerfile with a writable /data volume owned by the rescue user. A Render Blueprint is included for a single paid instance with a 1 GB disk. Review costs before provisioning. Supply TMS_API_KEY, retrieve the generated OPS_TOKEN and use the HTTPS service URL. Check /health and run the evaluator only during the test window. For another host set HOST=0.0.0.0, PORT, OPS_TOKEN and DB on a persistent volume. The included HTTP server is a pilot implementation. Put it behind a TLS reverse proxy with rate limits and request timeouts.
+The free Render service uses /tmp/rescue.db. It can sleep after 15 minutes of inactivity, and its database is lost on sleep, restart or redeploy. The first request after sleep can be slow. PUBLIC_DEMO=1 is only honored without TMS_API_KEY. The server requires OPS_TOKEN if a real polling tenant is configured. The demo inbox is separate from evaluator shipments. The included HTTP server is a pilot implementation. Put it behind a TLS reverse proxy with rate limits and request timeouts.
 
 Keep request body logging off. Credentials and transcripts are stored in the local SQLite file for retry and desk access. Use an encrypted, access-restricted volume, delete pilot data after evaluation, and avoid synced folders for real customer information. Before production add managed secret storage, role-based access, expiring chat links, retention controls and monitoring. Human messages have a concession keyword guard and require trained operators. No voice calls, outbound WhatsApp provider, real money collection or verified delivery reporting are included.

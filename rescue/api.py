@@ -17,6 +17,8 @@ ASSETS = {
 }
 
 
+# Public samples never share an inbox with the polling or evaluation tenants.
+PUBLIC_DEMO = os.getenv('PUBLIC_DEMO') == '1' and not desk.KEY
 ADMIN = os.getenv('OPS_TOKEN','')
 EVAL = os.getenv('ENABLE_EVAL')=='1'
 
@@ -32,6 +34,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.send_header('Referrer-Policy','no-referrer')
         self.send_header('X-Frame-Options','DENY')
+        if getattr(self, 'new_session', None):
+            self.send_header('Set-Cookie', 'rescue_demo=' + self.new_session +
+                             '; HttpOnly; SameSite=Strict; Secure; Path=/; Max-Age=86400')
         self.end_headers()
         self.wfile.write(body)
 
@@ -50,9 +55,23 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n))
         scope = 'eval' if path.startswith('/api/eval/') else desk.SPACE
         if scope=='eval' and not EVAL: return self.send({},404)
+        if PUBLIC_DEMO and scope != 'eval' and path.startswith(('/api/ops','/api/chat/')):
+            match_cookie = re.search(r'(?:^|; *)rescue_demo=([0-9a-f]{48})(?:;|$)',self.headers.get('Cookie',''))
+            if not match_cookie and (post or path != '/api/ops'):
+                return self.send({},404)
+            if not match_cookie:
+                self.new_session = secrets.token_hex(24)
+            token = match_cookie.group(1) if match_cookie else self.new_session
+            scope = 'sample-' + desk.digest('sample',token)
         if path.startswith('/api/ops') and ADMIN and not secrets.compare_digest(ADMIN,self.headers.get('X-Ops-Token','')):
             return self.send({},401)
-        if path=='/api/ops' and not post: return self.send(desk.dashboard())
+        if path=='/api/ops' and not post:
+            result = desk.dashboard(scope)
+            if PUBLIC_DEMO and not result['rows']:
+                with desk.lock(scope):
+                    desk.demo(scope)
+                result = desk.dashboard(scope)
+            return self.send(result)
         if post and path=='/api/eval/conversations':
             awb,key = data['awb'],data['tms_api_key']
             if not re.fullmatch('[A-Za-z0-9_-]{1,64}',awb) or not re.fullmatch('[!-~]{1,512}',key):
@@ -112,11 +131,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve():
     host = os.getenv('HOST','127.0.0.1')
-    if host!='127.0.0.1' and not ADMIN: raise SystemExit('Set OPS_TOKEN')
+    if host!='127.0.0.1' and not ADMIN and not PUBLIC_DEMO: raise SystemExit('Set OPS_TOKEN')
     desk.init()
     if desk.KEY:
         threading.Thread(target=desk.loop,args=(desk.poll,300),daemon=True).start()
-    else:
+    elif not PUBLIC_DEMO:
         desk.demo()
     threading.Thread(target=desk.loop,args=(desk.maintenance,5),daemon=True).start()
     ThreadingHTTPServer((host,int(os.getenv('PORT','8080'))),Handler).serve_forever()

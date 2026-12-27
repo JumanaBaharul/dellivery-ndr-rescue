@@ -88,3 +88,26 @@ class WebAssets(unittest.TestCase):
             request('ops','/offer',dict(action='payment-mode',revision=request('ops')['revision']))
             self.assertEqual(request('chat')['confirmation'],'payment-mode')
             self.assertNotIn('notes',request('chat'))
+
+    def test_public_demo_isolation(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(desk,'DB',str(Path(tmp)/'chat.db')), patch.object(api,'PUBLIC_DEMO',True), patch.object(api,'ADMIN',''):
+            desk.init()
+            def visit():
+                with urlopen(self.base+'/api/ops',timeout=15) as response:
+                    cookie=response.headers['Set-Cookie'].split(';')[0]
+                    rows=json.load(response)['rows']
+                    self.assertEqual(len(rows),15)
+                    return cookie, {r['awb']:r['id'] for r in rows}
+            a,first=visit()
+            b,second=visit()
+            self.assertTrue(set(first.values()).isdisjoint(second.values()))
+            awb=next(iter(first))
+            path=self.base+'/api/chat/'+first[awb]
+            with self.assertRaises(HTTPError) as error:
+                urlopen(Request(path,headers={'Cookie':b}),timeout=5)
+            self.assertEqual(error.exception.code,404)
+            with urlopen(Request(path+'/messages',b'{"text":"STOP"}',
+                                  {'Cookie':a,'Content-Type':'application/json'}),timeout=5) as response:
+                self.assertEqual(response.status,200)
+            self.assertTrue(desk.blocked(desk.get(first[awb])))
+            self.assertFalse(desk.blocked(desk.get(second[awb])))

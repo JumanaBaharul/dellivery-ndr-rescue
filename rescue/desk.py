@@ -77,7 +77,7 @@ def create(x,key='',scope=None):
     with lock(i):
         c = get(i)
         if c: return c
-        contact = digest(key,x['customer'].get('phone') or x['awb'])
+        contact = digest(scope if scope.startswith('sample-') else key,x['customer'].get('phone') or x['awb'])
         lang = x['customer'].get('preferred_language') or 'en'
         cfg = CONFIG.get(x['brand'],{})
         if lang not in cfg.get('languages',agent.LANG): lang='en'
@@ -288,9 +288,9 @@ def brand_report(rows, unit_cost):
     return sorted(groups.values(), key=lambda g: (-g['overdue'], -g['open'], g['brand']))
 
 
-def dashboard():
+def dashboard(scope=None):
     with closing(db()) as d:
-        rows = [json.loads(x[0]) for x in d.execute('SELECT body FROM chats WHERE scope=?',(SPACE,))]
+        rows = [json.loads(x[0]) for x in d.execute('SELECT body FROM chats WHERE scope=?',(scope or SPACE,))]
     resolved = [c for c in rows if c['state'] in ['Rescued','Returned']]
     saved = sum(c['state']=='Rescued' for c in rows)
     unit_cost = float(os.getenv('MESSAGE_INR','.35'))
@@ -305,15 +305,16 @@ def dashboard():
         for c in sorted(rows,key=lambda c:-c['events'][-1]['at'])])
 
 
-def demo():
+def demo(scope=None):
+    scope = scope or SPACE
     reasons=['CUSTOMER_NOT_REACHABLE','ADDRESS_ISSUE','COD_NOT_READY','CUSTOMER_REFUSED','FUTURE_DELIVERY_REQUESTED']
     for j in reversed(range(15)):
-        if get(digest(SPACE,'','demo'+str(j))[:32]):
+        if get(digest(scope,'','demo'+str(j))[:32]):
             continue
         c = create(dict(ndr_id='demo'+str(j),awb='DLV'+str(7823401+j),reason_code=reasons[j%5],
                     brand=['Wakefit','boAt','Plum','Bewakoof','Mamaearth'][j%5],
                     customer=dict(preferred_language=['en','hi','ta','hinglish'][j%4]),
-                    address=dict(city=['Mumbai','Delhi','Chennai','Pune'][j%4])))
+                    address=dict(city=['Mumbai','Delhi','Chennai','Pune'][j%4])), scope=scope)
         # Demonstrate real transitions against the simulated adapter.
         scenarios = {
             1:['Flat 12, Park Road, near City Library, PIN 110016'],
