@@ -79,7 +79,7 @@ class WebAssets(unittest.TestCase):
                 request('chat','/note',{'text':'invalid'})
             request('ops','/take',{})
             rev = request('ops')['revision']
-            request('chat','/messages',{'text':'question'})
+            request('chat','/messages',{'text':'question','revision':rev})
             with self.assertRaises(HTTPError) as conflict:
                 request('ops','/offer',dict(action='rto',revision=rev))
             self.assertEqual(conflict.exception.code,409)

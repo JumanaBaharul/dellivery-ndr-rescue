@@ -11,7 +11,7 @@ RUNTIME = OUT / "runtime"
 VERSION = "0.27.7"
 SHA256 = "89d5d952675eb08e11286e52c7238f1248ce71726e896db9703e73bef23dc343"
 FILES = ("rescue/__init__.py", "rescue/api.py", "rescue/agent.py", "rescue/desk.py",
-         "rescue/tms.py", "config/brands.json", "config/copy.txt", "tools/browser_demo.py")
+         "rescue/tms.py", "rescue/guard.py", "config/brands.json", "config/copy.txt", "tools/browser_demo.py")
 
 
 def download(url, target, checksum):

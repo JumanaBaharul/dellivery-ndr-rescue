@@ -9,8 +9,9 @@ def configure():
     parser = argparse.ArgumentParser()
     parser.add_argument('--sandbox', action='store_true', help='Require a polling tenant')
     parser.add_argument('--eval', action='store_true', help='Enable evaluation routes')
+    parser.add_argument('--invite', metavar='CONVERSATION_ID', help='Generate a 24-hour customer chat URL path')
     args = parser.parse_args()
-    allowed = {'HOST','PORT','DB','TMS_API_KEY','ENABLE_EVAL','REMINDER_SECONDS','MESSAGE_INR'}
+    allowed = {'HOST','PORT','DB','DATABASE_URL','PGSSLROOTCERT','PUBLIC_DEMO','TMS_API_KEY','ENABLE_EVAL','REMINDER_SECONDS','MESSAGE_INR','DATA_KEY','CUSTOMER_SECRET','OPS_TOKEN'}
     path = Path('.env')
     if path.is_file():
         for n, line in enumerate(path.read_text(encoding='utf-8-sig').splitlines(), 1):
@@ -21,6 +22,14 @@ def configure():
                 raise SystemExit(f'Invalid .env line {n}. See .env.example')
             if value.strip():
                 os.environ.setdefault(name.strip(),value.strip())
+    if args.invite:
+        import re, time
+        from rescue.guard import invite
+        if not re.fullmatch('[a-f0-9]{32}',args.invite):
+            raise SystemExit('Invalid conversation ID')
+        expiry = str(int(time.time())+86400)
+        print('/chat#'+args.invite+'.'+expiry+'.'+invite(args.invite,expiry))
+        raise SystemExit(0)
     if args.sandbox and not os.getenv('TMS_API_KEY'):
         key = Path('.private/key')
         if not key.is_file() or not key.read_text().strip():

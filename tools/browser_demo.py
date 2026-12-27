@@ -34,7 +34,8 @@ class BrowserRequest(api.Handler):
 
 def exchange(path, data, fresh):
     global last_check
-    if fresh or not hasattr(desk, "salt"):
+    if fresh or not hasattr(desk, "salt") or not hasattr(desk, "_loaded"):
+        desk._loaded=True
         desk.init()
     if fresh:
         desk.demo()

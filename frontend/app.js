@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id), phone=window.demoRequest?location.search==='?chat':location.pathname==='/chat', form=document.querySelector('form')
-let id=phone?location.hash.slice(1):'',rows=[],state='',last='',busy=false,loading=false,page='all',snapshot='',filterLang=''
+let id=phone?location.hash.slice(1).split('.')[0]:'',rows=[],state='',last='',busy=false,loading=false,page='all',snapshot='',filterLang=''
 let oldestFirst=false,revision=null,draftRevision=null,selectedDate=''
 let currentChat=null, brands=[], toolContext=null, exactBrand=''
 const openStates=new Set(['Waiting','Active','Human','Writing'])
@@ -31,7 +31,10 @@ const shapes={
 }
 const icon=(key,size=17)=>'<svg width="'+size+'" height="'+size+'" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+shapes[key]+'"/></svg>'
 document.querySelectorAll('[data-icon]').forEach(x=>x.outerHTML=icon(x.dataset.icon))
-if(window.demoRequest){
+let liveDesk=false,health=null,operatorToken='',locked=false
+const chatToken=phone?location.hash.slice(1).split('.').slice(1).join('.'):''
+function demoBanner(){
+ if(document.querySelector('.preview'))return
  const banner=document.createElement('div')
  banner.className='preview'
  banner.textContent='Interactive demo · Simulated TMS · Use fictional details only'
@@ -40,7 +43,8 @@ if(window.demoRequest){
   resetButton.textContent='Reset demo'
   resetButton.onclick=async()=>{
    if(confirm('Reset the sample shipments in this browser?')){
-    await navigator.locks.request('dellivery-ndr:review:v1',()=>localStorage.removeItem('dellivery-ndr:review:v1'))
+    if(!window.demoRequest)await api('/reset',{})
+    else await navigator.locks.request('dellivery-ndr:review:v1',()=>localStorage.removeItem('dellivery-ndr:review:v1'))
     location.reload()
    }
   }
@@ -48,6 +52,7 @@ if(window.demoRequest){
  }
  document.body.prepend(banner)
 }
+if(window.demoRequest)demoBanner()
 if(phone){document.body.className='phone';document.title='Dellivery · Delivery support'}
 for(let s of ['Waiting','Active','Human','Writing','Rescued','Returned','Stopped','Closed']) $('status').add(new Option(statusNames[s]||s,s))
 for(let [k,v] of Object.entries(titles)) $('reason').add(new Option(v,k))
@@ -62,7 +67,17 @@ async function api(path,data){
   return body
  }
  const headers={'Content-Type':'application/json'}
+ if(phone&&chatToken)headers['X-Chat-Token']=chatToken
+ if(!phone&&operatorToken)headers['X-Ops-Token']=operatorToken
  const r=await fetch('/api/'+(phone?'chat':'ops')+path,{method:data?'POST':'GET',headers,body:JSON.stringify(data)})
+ if(r.status===401&&!phone){
+  operatorToken=''
+  locked=true
+  $('login').showModal()
+  throw Error('Operator sign-in required.')
+ }
+ if(r.status===403)throw Error('This customer link is invalid or expired.')
+ if(r.status===429)throw Error('Request limit reached. Please wait a minute.')
  if(r.status===409)throw Error(changed)
  if(!r.ok)throw Error(r.status===422?'Offer delivery assistance only.':r.status===404?'Conversation not found.':'Request failed. Check the connection and shipment status.')
  return r.json()
@@ -102,12 +117,16 @@ function rail(c,r){
  const confirmation=c.confirmation
  $('hint').hidden=!['Human','Active','Waiting'].includes(state)
  $('hint').innerHTML='<b>'+icon('spark',15)+(confirmation?'Awaiting confirmation':state==='Human'?'Suggested next step':'Recovery plan')+'</b>'+(confirmation?'The customer can confirm or correct the proposal. No change has been submitted yet.':instructions[r.reason])
+ const d=c.decision||{}
+ const decision=d.retry?'Retry queued':d.clarifications?'Needs clarification':confirmation?'Awaiting customer approval':state==='Human'?'Operator review':state==='Writing'?'Submitting to TMS':d.action?'Recorded outcome':'Collecting details'
+ const detail=[d.action?(actionLabels[d.action]||({'opt-out':'Opt out',address:'Address update'})[d.action]):'',d.date,d.slot,d.reminder?'Reminder sent':'',confirmation?(d.origin==='desk'?'Proposed by desk':'Proposed by assistant'):''].filter(Boolean).join(' · ')
+ const review='<div class="review"><b>'+esc(decision)+'</b><small>'+esc(detail||titles[r.reason])+'</small></div>'
  const steps=c.events.map((e,i)=>{
  const label=i===0?'Delivery attempt failed':e.role==='system'?e.text:e.role==='agent'?(i===1?'Outreach sent':'Assistant replied'):e.role==='customer'?'Customer replied':'Desk replied'
  return '<div class="step">'+esc(label)+'<time>'+new Date(e.at*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' · '+clock(e)+'</time></div>'
  }).join('')
  if(c.booking)fields.push(['Booked slot',formatDay(c.booking.date,'en')+' · '+c.booking.slot+' IST'])
- $('rail').innerHTML='<section><h2>'+icon('box',19)+'Shipment details</h2><div class="issue"><small>Failure reason</small><b>'+esc(titles[r.reason])+'</b></div>'+fields.map(([a,b])=>'<div class="field"><span>'+a+'</span><b>'+esc(b)+'</b></div>').join('')+'<div class="field">Status'+pill(state)+'</div></section><section><h2>'+icon('pulse',19)+'Activity timeline</h2>'+steps+'</section>'
+ $('rail').innerHTML='<section><h2>'+icon('box',19)+'Shipment details</h2><div class="issue"><small>Failure reason</small><b>'+esc(titles[r.reason])+'</b></div>'+fields.map(([a,b])=>'<div class="field"><span>'+a+'</span><b>'+esc(b)+'</b></div>').join('')+'<div class="field">Status'+pill(state)+'</div>'+review+'</section><section><h2>'+icon('pulse',19)+'Activity timeline</h2>'+steps+'</section>'
 }
 function formatDay(date,lang){
  const locale={en:'en-IN',hinglish:'en-IN',hi:'hi-IN',ta:'ta-IN'}[lang]
@@ -176,7 +195,7 @@ async function view(){
  $('avatar').innerHTML=phone?icon('box',21):esc(c.brand[0])
  if(!phone)$('avatar').style.cssText='background:'+tint(c.brand)
  $('detail').textContent=phone?c.awb+' · '+(statusNames[state]||state):c.awb+' · '+languages[r.lang]
- $('link').href=(window.demoRequest?'./?chat#':'/chat#')+id;$('link').hidden=phone
+ $('link').href=(window.demoRequest?'./?chat#':'/chat#')+id;$('link').hidden=phone||liveDesk
  $('take').hidden=phone||!['Human','Active','Waiting'].includes(state)
  $('take').textContent=state==='Human'?'Resume assistant':'Take over'
  form.hidden=phone?state==='Stopped':state!=='Human'
@@ -290,20 +309,53 @@ $('applyTool').onclick=async()=>{
  }catch(e){$('toolError').textContent=e.message}
  finally{busy=false;$('applyTool').disabled=false;refresh()}
 }
+function systemReport(){
+ if(!health)return ''
+ const t=health.transport,w=health.workers
+ const values=[['Unconfirmed writes',health.pending],['Reminder worker',w.maintenance||'On demand'],
+  ['Polling',w.poll||'Off'],['Rate limits hit',health.limits]]
+ if(t)values.push(['TMS budget',t.used+' / 30'],['Retries',t.retries],['Failed requests',t.failures],
+  ['Accepted writes',t.writes],['Last TMS response',t.lastSuccess?clock({at:t.lastSuccess}):'Waiting'])
+ return '<section class="panel chart brandReport"><div class="row between"><h2>System health</h2><span class="pill">'+(t?'Polling tenant':'Simulated desk')+'</span></div><p>Current process · '+Math.floor(health.uptime/60)+' min uptime. Pending writes reflect this desk only.</p><div class="vitals">'+values.map(([k,v])=>'<div><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>').join('')+'</div></section>'
+}
+function resolutionReport(){
+ const times=rows.filter(r=>['Rescued','Returned'].includes(r.state)&&r.end>=r.start)
+   .map(r=>r.end-r.start).sort((a,b)=>a-b)
+ const percentile=q=>times.length?Math.ceil(times[Math.ceil(times.length*q)-1]/60)+' min':'—'
+ const overdue=rows.filter(r=>['Waiting','Active','Writing','Human'].includes(r.state)&&Date.now()/1000-r.start>=7200)
+ const values=[['Median',percentile(.5)],['90th percentile',percentile(.9)],
+  ['Resolved within 2 hours',times.length?Math.round(100*times.filter(t=>t<=7200).length/times.length)+'%':'—'],
+  ['Open for 2 hours or more',overdue.length]]
+ return '<section class="panel chart brandReport"><h2>Resolution speed</h2><p>Time from first contact to an accepted rescue or return across '+times.length+' resolved shipments. Open shipments are counted separately.</p><div class="vitals">'+values.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div></section>'
+}
+
 function analytics(){
  const sections=[['reason','Failure reasons','Choose a reason to inspect the affected shipments.',titles],['state','Conversation status','See which shipments still need attention.',statusNames],['lang','Language mix','Filter the inbox by the current conversation language.',languages],['brand','Brands','Compare shipment volume across brands.',{}]]
- $('insights').innerHTML=brandTable()+sections.map(([key,title,sub,labels])=>{
+ $('insights').innerHTML=systemReport()+resolutionReport()+brandTable()+sections.map(([key,title,sub,labels])=>{
  const tally=new Map()
  for(const r of rows)tally.set(r[key],(tally.get(r[key])||0)+1)
  return '<section class="panel chart"><h2>'+title+'</h2><p>'+sub+'</p>'+[...tally].sort((a,b)=>b[1]-a[1]).map(([v,n])=>'<button class="bar" data-key="'+key+'" data-value="'+esc(v)+'"><span>'+esc(labels[v]||v)+'</span><span class="track"><i style="width:'+n*100/rows.length+'%"></i></span><b>'+n+'</b></button>').join('')+'</section>'
  }).join('')
 }
 async function refresh(){
- if(loading||busy)return
+ if(loading||busy||locked)return
  loading=true
  try{
  if(!phone){
- const d=await api(''),next=JSON.stringify(d)+Math.floor(Date.now()/60000)
+ const d=await api('')
+ health=d.health
+ liveDesk=d.live
+ if(d.resettable)demoBanner()
+ const next=[d.version,d.total,Math.floor(Date.now()/60000),page==='analytics'?JSON.stringify(health):''].join('/')
+ if(next!==snapshot){
+  let cursor=d.next_page
+  while(cursor){
+   const chunk=await api('?page='+cursor)
+   d.rows.push(...chunk.rows)
+   cursor=chunk.next_page
+  }
+  d.rows=[...new Map(d.rows.map(row=>[row.id,row])).values()]
+ }
  if(next!==snapshot){
  snapshot=next;rows=d.rows;brands=d.brands||[]
  $('mode').innerHTML='<span class="dot"></span>'+(d.live?'TMS sandbox':'Demo mode')
@@ -383,6 +435,15 @@ async function act(op,text,seen=revision){
 }
 $('take').onclick=()=>act(state==='Human'?'resume':'take')
 form.onsubmit=e=>{e.preventDefault();act(phone?'messages':'send',$('message').hidden?'STOP':$('message').value,draftRevision??revision)}
+$('loginForm').onsubmit=e=>{
+ e.preventDefault()
+ operatorToken=$('accessToken').value
+ $('accessToken').value=''
+ $('login').close()
+ $('error').hidden=true
+ locked=false
+ refresh()
+}
 const timer=setInterval(()=>{if(!document.hidden)refresh()},3500)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
 refresh()

@@ -74,6 +74,10 @@ def address(c, text, check):
         fields.pop('pincode',None)
         short = re.search(r'[0-9]{1,4}\s*$',text)
         text = text[:short.start()]
+    numbers = re.findall(r'(?<!\d)\d{5,}(?!\d)', text)
+    if len(numbers)>1 or (numbers and len(numbers[0])>7):
+        fields.pop('pincode',None)
+        return say(c,'pin')
     pin = re.search(r'(?<!\d)\d{5,7}(?!\d)', text)
     if pin:
         fields.pop('pincode', None)
@@ -101,7 +105,7 @@ def address(c, text, check):
 
 
 def optout(text):
-    return re.search(r'^\W*(?:please\s+)?stop\b(?! wasting)|\bunsubscribe\b|opt[ -]?out|don.t (?:message|contact)|message mat|मैसेज बंद|संदेश बंद|செய்தி அனுப்ப வேண்டாம்',text,re.I)
+    return re.search(r'^\W*(?:please\s+)?stop\b(?! wasting)|\bunsubscribe\b|opt[ -]?out|don.t (?:message|contact)|do not (?:message|contact)|message mat|msg mat|संदेश मत भेज|मैसेज मत भेज|தொடர்பு கொள்ள வேண்டாம்|मैसेज बंद|संदेश बंद|செய்தி அனுப்ப வேண்டாம்',text,re.I)
 
 
 def language(c, s):
@@ -156,7 +160,7 @@ def turn(c, text, check, now=None):
     if has(POLICY):
         c['intent'] = 'no_promise'
         return say(c,'policy')
-    if has(r'\b(human|manager|support agent)\b|इंसान|மனித'):
+    if has(r'\b(human|manager|support agent|agent|representative)\b|इंसान|कर्मचारी|प्रतिनिधि|மனித|ஊழியர்|அதிகாரி'):
         c['state'] = 'Human'
         return say(c,'help')
     yes = has(r'^(yes|yeah|yep|ok(?:ay)?|confirm(?:ed)?|correct|sure|haan?|han|theek hai|हाँ|हां|जी|सही|ஆம்|சரி|ஆமாம்)[\s,.!।]*(?:correct|please|confirm|sahi hai|kar do|go ahead|सही है|சரி)?[\s,.!।]*$')
@@ -170,7 +174,17 @@ def turn(c, text, check, now=None):
     if pending and no:
         for k in ('fields','date','slot'): c.pop(k,None)
         return say(c,'ADDRESS_ISSUE' if pending[0]=='address' else 'when')
+    # Treat a correction as new input. Never confirm the earlier action by inference.
+    if has(r"(?:upi|prepaid|online|ऑनलाइन|यूपीआई|ஆன்லைன்).{0,18}(?:nahi|mat\b|नहीं|मत\b|வேண்டாம்|இல்லை|not\b)|(?:no|not|never|don't|do not|nahi|नहीं)\b[^.!?,]{0,18}(?:upi|prepaid|online|ऑनलाइन|यूपीआई)"):
+        return say(c,'when')
+    if has(r"(?:cancel|return|wapas|रद्द|वापस|ரத்து|திருப்பி).{0,12}(?:mat\b|nahi|मत\b|नहीं|வேண்டாம்|செய்யாத)|(?:मत|नहीं) (?:रद्द|वापस)"):
+        return say(c,'when')
     if has("don't cancel|do not cancel|don't return|do not return|cancel mat"):
+        return say(c,'when')
+    if has(r'\b(?:maybe|perhaps|shayad)\b|शायद|ஒருவேளை') and has(SCHEDULE_OPTION):
+        c.pop('date',None)
+        c.pop('slot',None)
+        c['intent']='ambiguous'
         return say(c,'when')
     s, rejected_schedule = reject_negated_schedule(s)
     if rejected_schedule:
@@ -179,6 +193,18 @@ def turn(c, text, check, now=None):
         c.pop('slot', None)
         if not re.search(SCHEDULE_OPTION, s, re.I):
             return say(c, 'when')
+    # Ask again if a customer gives conflicting options in one message.
+    slots = [r'morning|subah|सुबह|காலை', r'afternoon|dopahar|dophar|दोपहर|மதிய', r'evening|sha+m|शाम|மாலை']
+    days = re.findall(SCHEDULE_OPTION, s.replace('நாளை மறுநாள்','மறுநாள்'), re.I)
+    choices = {word for word in days if not any(re.match(pattern, word) for pattern in slots)}
+    if (sum(bool(has(pattern)) for pattern in slots)>1 or
+            len(choices)>1):
+        c.pop('date',None)
+        c.pop('slot',None)
+        c['intent']='ambiguous'
+        return say(c,'when')
+    if has(r"do not want to cancel|don.t want to cancel|no need to cancel|do not want to return|don.t want to return|cancel nahi|रद्द नहीं"):
+        return say(c,'when')
     if has(r"cancel|\breturn\b|refuse|never ordered|did(n't| not) order|don.t want|not ordered|wapas|nahi chahiye|nahi kiya|रद्द|वापस|नहीं चाहिए|नहीं किया|வேண்டாம்|ரத்து|திருப்பி|செய்யவில்லை") or (no and c['reason']=='CUSTOMER_REFUSED'):
         return proposal(c,'rto',{'reason':'Customer confirmed refusal'})
     if has('online|upi|prepaid|payment link|pay link|ऑनलाइन|यूपीआई|ஆன்லை|இணைப்பு') and not has("no online|don't|nahi kar|cannot|can't"):
@@ -205,7 +231,7 @@ def turn(c, text, check, now=None):
         return say(c,'when')
     if has(r'address|landmark|pincode|flat |house |near |पता|முகவரி|\d{5,}') or 'fields' in c or (c['reason']=='ADDRESS_ISSUE' and has(r'\d')):
         return address(c,text,check)
-    if yes and c['reason']=='COD_NOT_READY':
+    if yes and c['reason']=='COD_NOT_READY' and len(c.get('events',[]))<=3:
         return proposal(c,'payment-mode',{'mode':'prepaid'})
     if yes or has('want it|chahiye|चाहिए|வேண்டும்'):
         return say(c,'when')

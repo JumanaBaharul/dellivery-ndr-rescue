@@ -16,3 +16,5 @@ frontend/**
 **/*.pyc
 **/.env*
 **/*.db*
+
+!requirements.txt

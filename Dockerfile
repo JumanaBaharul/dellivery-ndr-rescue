@@ -1,6 +1,8 @@
 FROM python:3.12-slim
 WORKDIR /app
 RUN useradd --create-home rescue && mkdir /data && chown rescue /data
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
 COPY server.py ./
 COPY rescue/ ./rescue/
 COPY config/ ./config/

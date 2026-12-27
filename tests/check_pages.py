@@ -63,9 +63,10 @@ async function run(){
   ui.getElementById('applyTool').click()
   await until(()=>!ui.getElementById('workspaceDialog').open)
   if((await view(b)).confirmation!=='reattempt')throw Error('No confirmation')
-  await api('/api/chat/'+b.id+'/messages',{text:'yes'})
+  await api('/api/chat/'+b.id+'/messages',{text:'yes',revision:(await view(b)).revision})
   if((await view(b)).state!=='Rescued')throw Error('Offer not confirmed')
   ui.getElementById('analytics').click()
+  if(!ui.getElementById('insights').textContent.includes('90th percentile'))throw Error('Missing resolution report')
   if(ui.querySelectorAll('.brandReport tbody tr').length!==5)throw Error('Missing brand report')
   document.querySelector('#result').textContent='BROWSER_OK'
 }

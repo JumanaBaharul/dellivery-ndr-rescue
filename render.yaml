@@ -5,5 +5,11 @@ services:
     plan: free
     healthCheckPath: /health
     envVars:
+      - key: PUBLIC_DEMO
+        value: "1"
       - key: ENABLE_EVAL
         value: "1"
+      - key: DATA_KEY
+        generateValue: true
+      - key: DB
+        value: /tmp/rescue.db

@@ -10,7 +10,7 @@ from pathlib import Path
 from rescue import agent, api as server, desk, tms
 
 
-def run():
+def run(base=None):
     key = tms.call('', 'sandbox/tenants', {'name':'Rescue integration test'})['api_key']
     rows = next(tms.pages(key))
     awb = next(x['awb'] for x in rows if x['reason_code']=='CUSTOMER_NOT_REACHABLE')
@@ -18,7 +18,7 @@ def run():
     with server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler) as http:
         threading.Thread(target=http.serve_forever,daemon=True).start()
         def post(path,**data):
-            r = urllib.request.Request('http://127.0.0.1:%s/api/eval/conversations'%http.server_port+path,
+            r = urllib.request.Request((base or 'http://127.0.0.1:%s'%http.server_port)+'/api/eval/conversations'+path,
                                        json.dumps(data).encode(),{'Content-Type':'application/json'})
             with urllib.request.urlopen(r,timeout=90) as response:
                 return json.load(response)
@@ -40,4 +40,13 @@ if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
         desk.DB = str(Path(tmp)/'smoke.db')
         desk.init()
-        run()
+        import argparse
+        parser = argparse.ArgumentParser()
+        parser.add_argument('--deployed', action='store_true',
+                            help='Test the public Render service using a fresh sandbox tenant')
+        remote='https://dellivery-ndr-rescue-8zyy.onrender.com' if parser.parse_args().deployed else None
+        if remote:
+            with urllib.request.urlopen(remote+'/health', timeout=100) as response:
+                assert json.load(response)['ok']
+            print('Render health OK',flush=True)
+        run(remote)

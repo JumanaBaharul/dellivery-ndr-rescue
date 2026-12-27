@@ -156,3 +156,9 @@ main{margin:14px auto}.hero{padding:18px}.hero h1{font-size:20px}.eyebrow{displa
 .brandReport tbody tr:hover{background:#f8faff}
 .brandReport .late{color:#ad3d20;font-weight:700}
 @media(max-height:720px){#hint{padding:8px;margin-bottom:4px}#deskTools{padding:4px 10px}}
+
+.review{margin-top:16px;background:#f0f5ff;border-left:3px solid #405de0;padding:11px;border-radius:6px;font-size:12px}
+.review small{display:block;margin-top:4px}
+.vitals{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
+.vitals div{background:#f5f7fc;border-radius:10px;padding:13px}
+.vitals b{display:block;font-size:18px;margin-top:4px;text-transform:capitalize}
