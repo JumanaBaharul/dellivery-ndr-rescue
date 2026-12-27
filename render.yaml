@@ -2,12 +2,8 @@ services:
   - type: web
     name: dellivery-ndr-rescue
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /health
-    disk:
-      name: rescue-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: OPS_TOKEN
         generateValue: true
