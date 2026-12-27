@@ -4,6 +4,7 @@ import os
 import re
 import secrets
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import FRONTEND_DIR, agent, desk, tms
 
@@ -61,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
             if not x: return self.send({},404)
             c = desk.create(x,key,'eval')
             return self.send(dict(conversation_id=c['id'],messages=[] if desk.blocked(c) else [dict(text=c['events'][1]['text'])]))
-        match = re.fullmatch('/api/(ops|chat|eval/conversations)/([a-f0-9]{32})(/messages|/take|/send|/resume)?',path)
+        match = re.fullmatch('/api/(ops|chat|eval/conversations)/([a-f0-9]{32})(/messages|/take|/send|/resume|/note|/offer)?',path)
         if not match: return self.send({},404)
         route,i,op = match.groups()
         with desk.lock(i):
@@ -77,6 +78,12 @@ class Handler(BaseHTTPRequestHandler):
                     desk.process(c,text)
                 elif route!='ops' or desk.blocked(c):
                     return self.send({},409)
+                elif op=='/note' and 0 < len(text) <= 500:
+                    c.setdefault('notes', []).append(dict(text=text, at=time.time()))
+                    desk.save(c)
+                elif op=='/offer':
+                    if data.get('revision') != before or not desk.offer(c, data):
+                        return self.send({},409)
                 elif op=='/take' and c['state'] in ['Waiting','Active']:
                     c.update(state='Human',pending=None)
                     desk.event(c,'system','Desk took over')

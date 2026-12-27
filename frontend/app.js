@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id), phone=window.demoRequest?location.search==='?chat':location.pathname==='/chat', form=document.querySelector('form')
 let id=phone?location.hash.slice(1):'',rows=[],state='',last='',busy=false,loading=false,page='all',snapshot='',filterLang=''
 let oldestFirst=false,revision=null,draftRevision=null,selectedDate=''
+let currentChat=null, brands=[], toolContext=null, exactBrand=''
 const openStates=new Set(['Waiting','Active','Human','Writing'])
 function ageLabel(row){
  if(!openStates.has(row.state))return ''
@@ -73,15 +74,15 @@ const colors=['#ede7ff;color:#6a40bf','#ffe8e6;color:#b63832','#e2f7ef;color:#12
 const tint=name=>colors[({Wakefit:0,boAt:1,Plum:2,Bewakoof:3,Mamaearth:4})[name]??name.length%5]
 function list(){
  const query=$('search').value.toLowerCase().trim()
- const hits=rows.filter(r=>(!filterLang||r.lang===filterLang)&&(!$('status').value||r.state===$('status').value)&&(!$('reason').value||r.reason===$('reason').value)&&[r.brand,r.city,r.awb].join(' ').toLowerCase().includes(query))
+ const hits=rows.filter(r=>(!exactBrand||r.brand===exactBrand)&&(!filterLang||r.lang===filterLang)&&(!$('status').value||r.state===$('status').value)&&(!$('reason').value||r.reason===$('reason').value)&&[r.brand,r.city,r.awb].join(' ').toLowerCase().includes(query))
  const open=hits.filter(r=>openStates.has(r.state))
  $('openCount').textContent=open.length
  $('recent').setAttribute('aria-pressed',String(!oldestFirst))
  $('oldest').setAttribute('aria-pressed',String(oldestFirst))
  if(oldestFirst)hits.splice(0,hits.length,...open.sort((a,b)=>a.start-b.start))
  $('count').textContent=hits.length
- $('queue').textContent=page==='human'?'Escalations':filterLang?languages[filterLang]:'Conversations'
- $('reset').hidden=!(query||$('status').value||$('reason').value||filterLang||oldestFirst)
+ $('queue').textContent=page==='human'?'Escalations':exactBrand|| (filterLang?languages[filterLang]:'Conversations')
+ $('reset').hidden=!(query||$('status').value||$('reason').value||filterLang||exactBrand||oldestFirst)
  if(!hits.some(r=>r.id===id)){
   if(id&&document.body.classList.contains('open'))document.body.classList.remove('open')
   id=hits[0]?.id||'';$('message').value=''
@@ -159,7 +160,7 @@ async function view(){
  if(!id)return
  const old=id
  if(!phone&&!last.startsWith(id)){
-   form.hidden=true;$('take').hidden=true;$('link').hidden=true
+   $('deskTools').hidden=true;currentChat=null;form.hidden=true;$('take').hidden=true;$('link').hidden=true
    $('events').textContent='';$('rail').textContent='';$('hint').hidden=true
    $('name').textContent='Loading shipment…';$('detail').textContent=''
    last=''
@@ -167,6 +168,10 @@ async function view(){
  const c=await api('/'+id)
  if(old!==id)return
  state=c.state
+ currentChat=c
+ $('deskTools').hidden=phone||state==='Stopped'
+ $('makeOffer').hidden=!(c.offers?.length)
+ $('addNote').textContent='Private notes · '+(c.notes?.length||0)
  revision=c.revision
  const r=rows.find(r=>r.id===id)
  $('name').textContent=phone?'Dellivery · '+c.brand:c.brand
@@ -197,9 +202,99 @@ async function view(){
  }).join('')
  box.scrollTop=box.scrollHeight
 }
+const reportColumns=[
+ ['brand','Brand'],['contacted','Contacted'],['rescued','Rescued'],['rate','Rescue %'],
+ ['returned','Returns'],['open','Open'],['overdue','Open ≥ 2h'],['messages','Messages'],
+ ['cost','Spend (INR)'],['perRescue','INR / rescue']
+]
+function brandTable(){
+ const header=reportColumns.map(([,label])=>'<th scope="col">'+label+'</th>').join('')
+ const body=brands.map(g=>{
+  const cells=reportColumns.map(([key])=>{
+   if(key==='brand')return '<th scope="row"><button data-key="brand" data-value="'+esc(g.brand)+'">'+esc(g.brand)+'</button></th>'
+   let v=g[key]??'—'
+   if(v!=='—'&&['cost','perRescue'].includes(key))v='₹'+Number(v).toFixed(2)
+   if(key==='rate'&&v!=='—')v+='%'
+   return '<td class="'+(key==='overdue'&&g.overdue?'late':'')+'">'+esc(v)+'</td>'
+  }).join('')
+  return '<tr>'+cells+'</tr>'
+ }).join('')
+ return '<section class="panel chart brandReport"><div class="row between"><h2>Brand performance</h2><button class="btn" id="exportReport">Export CSV</button></div><p>Select a brand to open its inbox. Rescues count accepted changes. Spend estimates cover outbound messages only.</p><div class="scrollTable"><table><thead><tr>'+header+'</tr></thead><tbody>'+body+'</tbody></table></div></section>'
+}
+function exportReport(){
+ const quote=value=>{
+  let text=String(value??'')
+  if(/^[\s]*[=+@-]/.test(text))text="'"+text
+  return '"'+text.replaceAll('"','""')+'"'
+ }
+ const data=[reportColumns.map(([,label])=>label),...brands.map(g=>reportColumns.map(([key])=>g[key]))]
+ const csv=data.map(row=>row.map(quote).join(',')).join('\r\n')
+ const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}))
+ const a=document.createElement('a')
+ a.href=url
+ a.download='rescue-brands-'+new Date().toISOString().slice(0,10)+'.csv'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(url),3000)
+}
+const actionLabels={reattempt:'Reschedule delivery','payment-mode':'Switch to prepaid',rto:'Return to sender'}
+function previewOffer(){
+ const action=$('actionType').value
+ $('deliveryFields').hidden=action!=='reattempt'
+ $('previewAction').textContent=action==='reattempt'?
+   formatDay($('deliveryDay').value,'en')+' · '+$('deliverySlot').value+' IST':
+   action==='rto'?'Confirmation will return the parcel to the sender.':'On confirmation the TMS will send a payment link.'
+}
+function openTool(kind){
+ if(!currentChat||busy)return
+ const c=currentChat, note=kind==='note'
+ toolContext={kind,id,revision:c.revision}
+ $('toolTitle').textContent=note?'Private notes':'Propose a recovery action'
+ $('target').textContent=c.brand+' · '+c.awb+' · '+languages[c.language]
+ $('notePane').hidden=!note
+ $('offerPane').hidden=note
+ $('toolError').textContent=''
+ $('applyTool').textContent=note?'Save private note':'Send for confirmation'
+ if(note){
+  $('memo').value=''
+  $('history').innerHTML=[...c.notes].reverse().map(n=>'<article>'+esc(n.text)+'<time>'+esc(new Date(n.at*1000).toLocaleString())+'</time></article>').join('')
+ }else{
+  $('actionType').replaceChildren(...c.offers.map(k=>new Option(actionLabels[k],k)))
+  $('deliveryDay').replaceChildren(...c.offerDates.map(day=>new Option(formatDay(day,'en'),day)))
+  $('deliveryDay').selectedIndex=c.offerDates[0]===new Date(Date.now()+19800000).toISOString().slice(0,10)?1:0
+  $('deliverySlot').selectedIndex=0
+  previewOffer()
+ }
+ $('workspaceDialog').showModal()
+ $(note?'memo':'actionType').focus()
+}
+$('makeOffer').onclick=()=>openTool('offer')
+$('addNote').onclick=()=>openTool('note')
+$('dismiss').onclick=()=>$('workspaceDialog').close()
+for(const key of ['actionType','deliveryDay','deliverySlot'])$(key).onchange=previewOffer
+$('applyTool').onclick=async()=>{
+ if(busy||!toolContext)return
+ const ctx=toolContext,note=ctx.kind==='note'
+ const data=note?{text:$('memo').value.trim()}:{action:$('actionType').value,date:$('deliveryDay').value,slot:$('deliverySlot').value,revision:ctx.revision}
+ if(note&&!data.text){$('toolError').textContent='Enter a note first.';return}
+ if(ctx.id!==id){$('toolError').textContent='The selected shipment changed. Close and review it.';return}
+ busy=true
+ $('applyTool').disabled=true
+ try{
+  await api('/'+ctx.id+'/'+ctx.kind,data)
+  $('workspaceDialog').close()
+  snapshot=''
+  if(!note){
+   page='all';oldestFirst=false;exactBrand='';filterLang=''
+   $('status').value='';$('reason').value='';$('search').value=''
+   $('human').classList.remove('on');$('all').classList.add('on')
+   $('message').value=''
+  }
+ }catch(e){$('toolError').textContent=e.message}
+ finally{busy=false;$('applyTool').disabled=false;refresh()}
+}
 function analytics(){
  const sections=[['reason','Failure reasons','Choose a reason to inspect the affected shipments.',titles],['state','Conversation status','See which shipments still need attention.',statusNames],['lang','Language mix','Filter the inbox by the current conversation language.',languages],['brand','Brands','Compare shipment volume across brands.',{}]]
- $('insights').innerHTML=sections.map(([key,title,sub,labels])=>{
+ $('insights').innerHTML=brandTable()+sections.map(([key,title,sub,labels])=>{
  const tally=new Map()
  for(const r of rows)tally.set(r[key],(tally.get(r[key])||0)+1)
  return '<section class="panel chart"><h2>'+title+'</h2><p>'+sub+'</p>'+[...tally].sort((a,b)=>b[1]-a[1]).map(([v,n])=>'<button class="bar" data-key="'+key+'" data-value="'+esc(v)+'"><span>'+esc(labels[v]||v)+'</span><span class="track"><i style="width:'+n*100/rows.length+'%"></i></span><b>'+n+'</b></button>').join('')+'</section>'
@@ -212,7 +307,7 @@ async function refresh(){
  if(!phone){
  const d=await api(''),next=JSON.stringify(d)+Math.floor(Date.now()/60000)
  if(next!==snapshot){
- snapshot=next;rows=d.rows
+ snapshot=next;rows=d.rows;brands=d.brands||[]
  $('mode').innerHTML='<span class="dot"></span>'+(d.live?'TMS sandbox':'Demo mode')
  $('escalations').textContent=rows.filter(r=>r.state==='Human').length
  $('stats').innerHTML=d.stats.map((x,i)=>'<div class="metric"><span>'+icon(['chat','check','spark','clock','pay'][i],15)+['Contacted','Resolved','Rescued','Median time','Cost / rescue'][i]+'</span><strong>'+esc(x)+'</strong></div>').join('')
@@ -232,7 +327,8 @@ function navigate(key,field='',value=''){
  $('insights').hidden=key!=='analytics'
  $('status').value=key==='human'?'Human':field==='state'?value:''
  $('reason').value=field==='reason'?value:''
- $('search').value=field==='brand'?value:''
+ $('search').value=''
+ exactBrand=field==='brand'?value:''
  filterLang=field==='lang'?value:''
  if(key==='analytics')analytics()
  else{list();view().catch(error)}
@@ -245,7 +341,7 @@ function changeSort(oldest){
 }
 $('recent').onclick=()=>changeSort(false)
 $('oldest').onclick=()=>changeSort(true)
-$('insights').onclick=e=>{const b=e.target.closest('button');if(b)navigate('all',b.dataset.key,b.dataset.value)}
+$('insights').onclick=e=>{const b=e.target.closest('button');if(b?.id==='exportReport')exportReport();else if(b)navigate('all',b.dataset.key,b.dataset.value)}
 $('list').onclick=e=>{
  const b=e.target.closest('button')
  if(!b||busy)return
@@ -261,7 +357,7 @@ $('back').onclick=()=>document.body.classList.remove('open')
 $('clear').onclick=$('reset').onclick=()=>navigate('all')
 $('info').onclick=()=>document.querySelector('dialog').showModal()
 document.addEventListener('keydown',e=>{
- if(e.key==='/'&&!phone&&!document.querySelector('dialog').open&&!['INPUT','SELECT'].includes(e.target.tagName)){
+ if(e.key==='/'&&!phone&&!document.querySelector('dialog[open]')&&!['INPUT','SELECT'].includes(e.target.tagName)){
  e.preventDefault();navigate('all');$('search').focus()
  }
 })

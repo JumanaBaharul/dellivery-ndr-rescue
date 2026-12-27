@@ -49,6 +49,24 @@ async function run(){
   await api('/api/ops/'+b.id+'/take',{})
   await api('/api/ops/'+b.id+'/send',{text:'How can I help?'})
   if((await view(b)).events.at(-1).role!=='human')throw Error('Takeover failed')
+  const ui=desk.contentDocument
+  ui.getElementById('human').click()
+  await until(()=>ui.querySelector('[data-id="'+b.id+'"]'))
+  ui.querySelector('[data-id="'+b.id+'"]').click()
+  await until(()=>!ui.getElementById('makeOffer').hidden&&ui.getElementById('detail').textContent.includes(b.awb))
+  ui.getElementById('addNote').click()
+  ui.getElementById('memo').value='Follow up at dispatch'
+  ui.getElementById('applyTool').click()
+  await until(()=>ui.getElementById('addNote').textContent.endsWith('1'))
+  if((await api('/api/chat/'+b.id)).body.notes)throw Error('Note leaked')
+  ui.getElementById('makeOffer').click()
+  ui.getElementById('applyTool').click()
+  await until(()=>!ui.getElementById('workspaceDialog').open)
+  if((await view(b)).confirmation!=='reattempt')throw Error('No confirmation')
+  await api('/api/chat/'+b.id+'/messages',{text:'yes'})
+  if((await view(b)).state!=='Rescued')throw Error('Offer not confirmed')
+  ui.getElementById('analytics').click()
+  if(ui.querySelectorAll('.brandReport tbody tr').length!==5)throw Error('Missing brand report')
   document.querySelector('#result').textContent='BROWSER_OK'
 }
 run().catch(e=>document.querySelector('#result').textContent=e.message)
@@ -82,6 +100,6 @@ if __name__ == '__main__':
                                    '--virtual-time-budget=600000', f'http://127.0.0.1:{http.server_port}/check'],
                                   capture_output=True, timeout=90, check=True)
             assert b'<output id="result">BROWSER_OK</output>' in page.stdout, page.stdout[:850]
-            print('PASS browser demo, cross-tab reschedule and operator takeover')
+            print('PASS browser demo, cross-tab scheduling, operator proposals, private notes and analytics')
         finally:
             http.shutdown()

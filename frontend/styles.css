@@ -134,3 +134,25 @@ main{margin:14px auto}.hero{padding:18px}.hero h1{font-size:20px}.eyebrow{displa
 .slots button:hover{background:#e3f7ee;color:#046654}
 .receipt{display:flex;gap:12px;align-items:center;line-height:1.7}
 .receipt svg{color:#0c8868}
+
+#deskTools{display:flex;justify-content:flex-end;align-items:center;gap:9px;padding:8px 15px;border-top:1px solid var(--line)}
+#deskTools .btn{padding:7px 11px}
+#workspaceDialog{width:430px;max-width:94vw;max-height:90dvh}
+#workspaceDialog label{display:block;font-weight:600;font-size:13px;margin:15px 0 6px}
+#workspaceDialog select,#memo{font:inherit;color:var(--ink);width:100%;padding:10px;border:1px solid #ced6e5;border-radius:9px}
+#memo{height:90px;resize:vertical}
+#history{max-height:180px;overflow:auto}
+#history article,#previewAction{background:#eef2ff;color:#2d4271;border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font-size:13px}
+#history time{display:block;margin-top:5px}
+#toolError{color:#a42e26;margin:10px 0;font-size:13px}
+#applyTool{width:100%;font-size:14px;padding:12px}
+.brandReport{grid-column:1/-1;min-width:0}
+.scrollTable{overflow:auto}
+.brandReport table{width:100%;font-size:13px;white-space:nowrap;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.brandReport th,.brandReport td{border-bottom:1px solid var(--line);padding:12px 10px}
+.brandReport th:first-child{text-align:left}
+.brandReport thead{color:#53647e;background:#f5f7fc;font-size:12px}
+.brandReport tbody button{color:var(--blue)}
+.brandReport tbody tr:hover{background:#f8faff}
+.brandReport .late{color:#ad3d20;font-weight:700}
+@media(max-height:720px){#hint{padding:8px;margin-bottom:4px}#deskTools{padding:4px 10px}}

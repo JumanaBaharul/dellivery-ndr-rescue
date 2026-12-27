@@ -75,3 +75,12 @@ Both public hooks require ENABLE_EVAL=1 and application/json. See [README](READM
 | Synchronous writes with durable retry | Immediate response for healthy TMS and recovery after a lost acknowledgement | Retries can exceed proxy timeouts. Maintenance can stall on a slow tenant. Isolate workers before scaling. |
 | Private link and shared operator token | Simple demo access | No individual operator identity or expiring links. Require TLS, an authenticated gateway, tenant isolation and managed secrets for real PII. |
 | Web chat and proxy metrics | Easy role-play with visible outcomes | No external delivery receipt or causal savings estimate. Reconcile courier outcomes against a comparison cohort. |
+
+
+## Operator handoff and reporting
+
+POST /api/ops/{id}/note stores a short operator note in the chat document, separate from events. The customer view excludes notes. Adding a note does not change the conversation revision, create a message or incur messaging cost. The shared browser demo offers role-specific views of fictional data only.
+
+POST /api/ops/{id}/offer requires a current revision, an unblocked conversation in Human state, an allowed language and a permitted action. The server constructs the payload and validates the calendar. The proposal returns the conversation to Active. A customer confirmation triggers the same durable write path used by the assistant. A denial leaves the proposal unsubmitted.
+
+The dashboard computes brand totals within the desk's tenant scope. The CSV contains brand-level counts, recovery percentages and estimated message costs. No conversation IDs, AWBs, messages or notes are included.

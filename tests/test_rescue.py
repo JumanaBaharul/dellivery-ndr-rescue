@@ -65,6 +65,47 @@ class Rescue(unittest.TestCase):
             self.assertFalse(self.c.get('pending'))
             self.assertNotIn('2026-12-21',desk.conversation_view(self.c)['dates'])
 
+    def test_desk_offer_requires_confirmation(self):
+        self.say('human please')
+        self.say('कल शाम')
+        with patch('rescue.tms.call',return_value={}) as call:
+            self.assertTrue(desk.offer(self.c,dict(action='reattempt',date='2026-12-22',slot='evening')))
+            self.assertIn('शाम',self.c['events'][-1]['text'])
+            call.assert_not_called()
+            self.say('हाँ')
+            self.say('हाँ')
+            call.assert_called_once()
+            self.assertEqual(call.call_args.args[1],'shipments/AWB1/reattempt')
+            self.assertEqual(self.c['state'],'Rescued')
+
+    def test_handoff_respects_brand_and_date_constraints(self):
+        self.assertFalse(desk.offer(self.c,dict(action='rto')))
+        self.say('human please')
+        with patch.dict(desk.CONFIG, {'Example':dict(actions=['reattempt'])}):
+            self.assertEqual(desk.conversation_view(self.c,True)['offers'],['reattempt'])
+            self.assertFalse(desk.offer(self.c,dict(action='payment-mode')))
+            self.assertFalse(desk.offer(self.c,dict(action='reattempt',date='2026-12-31',slot='morning')))
+            self.assertFalse(desk.offer(self.c,dict(action='reattempt',date='2026-12-22',slot='night')))
+        self.assertEqual(self.c['state'],'Human')
+
+    def test_rejected_return_never_submits(self):
+        self.say('human please')
+        with patch('rescue.tms.call') as call:
+            self.assertTrue(desk.offer(self.c,dict(action='rto')))
+            self.say('no')
+            self.assertFalse(self.c.get('pending'))
+            call.assert_not_called()
+
+    def test_brand_report_is_aggregate_only(self):
+        other = dict(self.c,brand='Second',state='Rescued')
+        self.c['start'] -= 7300
+        first,second = desk.brand_report([self.c,other],0.35)
+        self.assertEqual(first['overdue'],1)
+        self.assertIsNone(first['perRescue'])
+        self.assertEqual(second['perRescue'],0.35)
+        self.assertEqual(second['rate'],100)
+        self.assertTrue({'awb','key','notes','events','contact'}.isdisjoint(first))
+
     def test_lost_response(self):
         accepted = set()
         def remote(key,path,payload,token):

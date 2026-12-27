@@ -140,6 +140,7 @@ def process(c,text):
     if c['state'] not in ['Waiting','Active','Human']: return
     event(c,'customer',text)
     if c['state']=='Human':
+        c['lang'] = agent.language(c, text.lower())
         save(c)
         return
     def check(n):
@@ -202,6 +203,41 @@ def loop(fn,delay):
         time.sleep(delay)
 
 
+def proposal_options(c):
+    """Operators can request a decision, never record consent on behalf of a customer."""
+    if c['state'] != 'Human' or c.get('stopped'):
+        return []
+    policy = CONFIG.get(c['brand'], {})
+    if c['lang'] not in policy.get('languages', agent.LANG):
+        return []
+    choices = ['reattempt', 'payment-mode', 'rto']
+    return [choice for choice in choices if choice in policy.get('actions', choices)]
+
+
+def offer(c, data):
+    action = data.get('action')
+    if action not in proposal_options(c) or blocked(c):
+        return False
+    if action == 'reattempt':
+        day, slot = data.get('date'), data.get('slot')
+        if day not in agent.delivery_dates() or slot not in ('morning', 'afternoon', 'evening'):
+            return False
+        payload = dict(date=day, slot=slot, note='Desk proposal confirmed by customer')
+    elif action == 'payment-mode':
+        payload = {'mode': 'prepaid'}
+    else:
+        payload = {'reason': 'Customer confirmed return in chat'}
+    for key in ('date', 'slot', 'fields'):
+        c.pop(key, None)
+    if action == 'reattempt':
+        c.update(date=day, slot=slot)
+    c['state'] = 'Active'
+    event(c, 'system', 'Desk requested confirmation · ' + action)
+    event(c, 'human', agent.proposal(c, action, payload))
+    save(c)
+    return True
+
+
 def conversation_view(c, operator=False):
     """Expose only public action metadata. Never serialize credentials or the job."""
     state = 'Stopped' if blocked(c) else c['state']
@@ -209,6 +245,11 @@ def conversation_view(c, operator=False):
     result = dict(state=state, brand=c['brand'], awb=c['awb'], language=c['lang'],
                   revision=len(c['events']), confirmation=pending[0] if pending else None,
                   events=[e for e in c['events'] if operator or e['role'] != 'system'])
+    if operator:
+        result['notes'] = c.get('notes', [])
+        if state == 'Human':
+            result['offers'] = proposal_options(c)
+            result['offerDates'] = agent.delivery_dates()
     if state == 'Rescued' and c.get('booking'):
         result['booking'] = c['booking']
     if pending or state not in ('Active', 'Waiting'):
@@ -226,17 +267,40 @@ def conversation_view(c, operator=False):
     return result
 
 
+def brand_report(rows, unit_cost):
+    """Aggregate operational outcomes without exporting shipment identifiers."""
+    groups = {}
+    for c in rows:
+        g = groups.setdefault(c['brand'], dict(brand=c['brand'], contacted=0, rescued=0,
+                              returned=0, open=0, overdue=0, messages=0))
+        sent = sum(e['role'] in ('agent', 'human') for e in c['events'])
+        g['messages'] += sent
+        g['contacted'] += int(sent > 0)
+        g['rescued'] += int(c['state'] == 'Rescued')
+        g['returned'] += int(c['state'] == 'Returned')
+        if c['state'] in ('Waiting', 'Active', 'Human', 'Writing'):
+            g['open'] += 1
+            g['overdue'] += int(time.time() - c['start'] >= 7200)
+    for g in groups.values():
+        g['cost'] = round(g['messages'] * unit_cost, 2)
+        g['perRescue'] = round(g['messages'] * unit_cost / g['rescued'], 2) if g['rescued'] else None
+        g['rate'] = round(100 * g['rescued'] / g['contacted'], 1) if g['contacted'] else None
+    return sorted(groups.values(), key=lambda g: (-g['overdue'], -g['open'], g['brand']))
+
+
 def dashboard():
     with closing(db()) as d:
         rows = [json.loads(x[0]) for x in d.execute('SELECT body FROM chats WHERE scope=?',(SPACE,))]
     resolved = [c for c in rows if c['state'] in ['Rescued','Returned']]
     saved = sum(c['state']=='Rescued' for c in rows)
-    sent = sum(e['role'] in ('agent','human') for c in rows for e in c['events'])
-    contacted = sum(any(e['role']=='agent' for e in c['events']) for c in rows)
+    unit_cost = float(os.getenv('MESSAGE_INR','.35'))
+    report = brand_report(rows, unit_cost)
+    sent = sum(g['messages'] for g in report)
+    contacted = sum(g['contacted'] for g in report)
     stats = [contacted,len(resolved),str(round(saved*100/max(contacted,1),1))+'%',
              str(round(statistics.median(c['end']-c['start'] for c in resolved)/60,1))+'m' if resolved else '—',
-             '₹%.2f'%(sent*float(os.getenv('MESSAGE_INR','.35'))/saved) if saved else '—']
-    return dict(stats=stats,live=bool(KEY),rows=[
+             '₹%.2f'%(sent*unit_cost/saved) if saved else '—']
+    return dict(stats=stats,brands=report,live=bool(KEY),rows=[
         {k:c[k] for k in ('awb','id','state','brand','reason','city','lang','start')}
         for c in sorted(rows,key=lambda c:-c['events'][-1]['at'])])
 

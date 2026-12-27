@@ -16,6 +16,13 @@ GitHub Pages runs the Python agent and SQLite locally in your browser via Pyodid
 - In **Customer chat**, pick a day and a slot. Dates follow India time and skip Sundays. The customer still has to confirm before the request goes through.
 - Check the booked date and slot on the customer receipt and in Shipment details. An uncertain write stays pending until acceptance. A stale browser confirmation is rejected if the conversation has changed.
 
+### Operator walkthrough
+
+1. Choose **Escalations** or select an open conversation and choose **Take over**.
+2. Open **Private notes** to save a handoff for the next operator. Notes stay out of customer messages and exports. Do not enter sensitive information. In the browser demo, both roles share local storage and use fictional data.
+3. Select **Propose action** to request a new delivery slot, a prepaid switch or a return. The available choices respect brand policies. The assistant resumes and waits for the customer to confirm. The desk cannot confirm for them.
+4. In **Analytics**, select a brand to see its shipments or use **Export CSV** for aggregate counts and costs. The report orders brands by cases open at least two hours, then total open cases. A dash means there is no denominator. Costs include outbound messaging only.
+
 ## Project layout
 
 | Path | Responsibility |

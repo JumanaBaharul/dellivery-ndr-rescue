@@ -62,7 +62,10 @@
 </aside>
 <div id="thread" class="panel">
 <div class="person"><button id="back" aria-label="Back to inbox"><i data-icon="back"></i></button><div id="avatar" class="avatar">D</div><div class="fill"><b id="name">Conversation</b><small id="detail"></small></div><a id="link" class="btn" target="_blank" rel="noopener" hidden>Customer chat <i data-icon="arrow"></i></a><button class="btn primary" id="take" hidden></button></div>
-<div id="events" aria-live="polite"></div><div id="hint" hidden></div><div id="quick" hidden></div><div id="note"></div>
+<div id="events" aria-live="polite"></div><div id="hint" hidden></div><div id="deskTools" hidden>
+<button id="addNote" class="btn">Private notes</button>
+<button id="makeOffer" class="btn primary">Propose action</button>
+</div><div id="quick" hidden></div><div id="note"></div>
 <form hidden><input id="message" class="fill" required maxlength="1200" placeholder="Type a message…" aria-label="Message" autocomplete="off"><button id="send" class="btn primary">Send</button></form>
 </div>
 <div id="rail" class="panel"></div>
@@ -70,5 +73,29 @@
 </section>
 </main>
 <dialog><h2>Using the recovery desk</h2><p>Open Customer chat to reply as the recipient. Try “tomorrow evening” and confirm the proposed date. Take over pauses the assistant so you can reply directly.</p><p>Use / to search. Select a bar in Analytics to inspect the matching conversations.</p><p>Rescued counts accepted reattempts, address updates and prepaid switches as a share of contacted shipments. Actual delivery still needs courier confirmation. Resolved includes returns.</p><p>Cost divides estimated messaging spend by accepted rescues. The default is ₹0.35 per outbound message. Demo mode simulates writes and rejects PIN 999999.</p><button class="btn primary" onclick="this.parentNode.close()">Got it</button></dialog>
+<dialog id="workspaceDialog" aria-labelledby="toolTitle">
+<div class="row between"><h2 id="toolTitle"></h2><button id="dismiss" aria-label="Close dialog">✕</button></div>
+<small id="target"></small>
+<div id="notePane">
+<p>Hidden from customer chat. Leave out phone numbers, payment details and street addresses.</p>
+<div id="history"></div>
+<label for="memo">Handoff note</label>
+<textarea maxlength="500" id="memo" placeholder="What should the next operator know?"></textarea>
+</div>
+<div id="offerPane">
+<p>Send the proposal in the customer’s language. The assistant will handle their reply. Nothing is submitted to the TMS until they confirm.</p>
+<label for="actionType">Proposed action</label>
+<select id="actionType"></select>
+<div id="deliveryFields">
+<label for="deliveryDay">Delivery day · IST</label>
+<select id="deliveryDay"></select>
+<label for="deliverySlot">Time slot</label>
+<select id="deliverySlot"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select>
+</div>
+<div id="previewAction"></div>
+</div>
+<div role="alert" id="toolError"></div>
+<button id="applyTool" class="btn primary"></button>
+</dialog>
 <script src="/app.js"></script>
 </body></html>

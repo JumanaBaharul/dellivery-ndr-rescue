@@ -60,3 +60,31 @@ class WebAssets(unittest.TestCase):
             self.assertEqual(desk.get(chat['id'])['state'],'Active')
             send('STOP', previous)
             self.assertEqual(desk.get(chat['id'])['state'],'Stopped')
+
+    def test_note_visibility_and_stale_desk_offer(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(desk,'DB',str(Path(tmp)/'chat.db')), patch.object(api,'ADMIN','test'):
+            desk.init()
+            chat = desk.create(dict(brand='Sample',awb='A',ndr_id='N',customer={},
+                                    address={'city':'Delhi'},reason_code='CUSTOMER_NOT_REACHABLE'))
+            def request(route, path='', data=None):
+                target = self.base+'/api/'+route+'/'+chat['id']+path
+                headers = {'Content-Type':'application/json'}
+                if route=='ops':
+                    headers['X-Ops-Token']='test'
+                with urlopen(Request(target,None if data is None else json.dumps(data).encode(),headers),timeout=5) as r:
+                    return json.load(r)
+            before = request('chat')
+            request('ops','/note',{'text':'Internal handoff'})
+            self.assertEqual(request('chat'),before)
+            self.assertEqual(request('ops')['notes'][0]['text'],'Internal handoff')
+            with self.assertRaises(HTTPError):
+                request('chat','/note',{'text':'invalid'})
+            request('ops','/take',{})
+            rev = request('ops')['revision']
+            request('chat','/messages',{'text':'question'})
+            with self.assertRaises(HTTPError) as conflict:
+                request('ops','/offer',dict(action='rto',revision=rev))
+            self.assertEqual(conflict.exception.code,409)
+            request('ops','/offer',dict(action='payment-mode',revision=request('ops')['revision']))
+            self.assertEqual(request('chat')['confirmation'],'payment-mode')
+            self.assertNotIn('notes',request('chat'))
