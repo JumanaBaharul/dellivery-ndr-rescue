@@ -9,5 +9,3 @@ services:
         generateValue: true
       - key: ENABLE_EVAL
         value: "1"
-      - key: TMS_API_KEY
-        sync: false
