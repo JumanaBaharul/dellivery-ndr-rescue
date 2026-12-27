@@ -62,9 +62,7 @@ async function api(path,data){
   return body
  }
  const headers={'Content-Type':'application/json'}
- if(!phone)headers['X-Ops-Token']=sessionStorage.ops||''
  const r=await fetch('/api/'+(phone?'chat':'ops')+path,{method:data?'POST':'GET',headers,body:JSON.stringify(data)})
- if(r.status===401){let token=prompt('Operations access token');if(token){sessionStorage.ops=token;return api(path,data)} clearInterval(timer);throw Error('Reload to sign in.')}
  if(r.status===409)throw Error(changed)
  if(!r.ok)throw Error(r.status===422?'Offer delivery assistance only.':r.status===404?'Conversation not found.':'Request failed. Check the connection and shipment status.')
  return r.json()

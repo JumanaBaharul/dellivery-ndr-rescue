@@ -2,7 +2,6 @@
 import json
 import os
 import re
-import secrets
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -17,7 +16,6 @@ ASSETS = {
 }
 
 
-ADMIN = os.getenv('OPS_TOKEN','')
 EVAL = os.getenv('ENABLE_EVAL')=='1'
 
 
@@ -50,8 +48,6 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n))
         scope = 'eval' if path.startswith('/api/eval/') else desk.SPACE
         if scope=='eval' and not EVAL: return self.send({},404)
-        if path.startswith('/api/ops') and ADMIN and not secrets.compare_digest(ADMIN,self.headers.get('X-Ops-Token','')):
-            return self.send({},401)
         if path=='/api/ops' and not post: return self.send(desk.dashboard())
         if post and path=='/api/eval/conversations':
             awb,key = data['awb'],data['tms_api_key']
@@ -112,7 +108,6 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve():
     host = os.getenv('HOST','127.0.0.1')
-    if host!='127.0.0.1' and not ADMIN: raise SystemExit('Set OPS_TOKEN')
     desk.init()
     if desk.KEY:
         threading.Thread(target=desk.loop,args=(desk.poll,300),daemon=True).start()

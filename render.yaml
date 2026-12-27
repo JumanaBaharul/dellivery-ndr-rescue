@@ -5,7 +5,5 @@ services:
     plan: free
     healthCheckPath: /health
     envVars:
-      - key: OPS_TOKEN
-        generateValue: true
       - key: ENABLE_EVAL
         value: "1"

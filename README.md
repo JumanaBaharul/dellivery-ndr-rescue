@@ -54,7 +54,7 @@ On macOS or Linux run `python3 server.py` in the clone. The Python entry point r
 | Surface | Access |
 |---|---|
 | Local demo | Open http://127.0.0.1:8080 in a fresh window. Default loopback demo requires no username or password. |
-| Hosted operations desk | Enter the deployment's OPS_TOKEN in the prompt. Provide reviewers a temporary token through a private channel. No shared credential is in this repository. |
+| Hosted operations desk | Anyone with the deployment URL can access and change the operations desk. No login is required; use fictional data only. |
 | Customer chat | Select a shipment and click Customer chat. Anyone with that link can reply. No account required. |
 | Automated evaluator | Enable ENABLE_EVAL=1 on the deployment. Supply the evaluator tenant key in the start request. No ops login required. |
 
@@ -103,7 +103,6 @@ The desk polls 50 open records per page and repeats five minutes after each scan
 |---|---|---|
 | HOST / PORT | 127.0.0.1 / 8080 | Local bind and port |
 | DB | rescue.db | SQLite file, use persistent storage |
-| OPS_TOKEN | empty | Desk login token, required outside loopback |
 | TMS_API_KEY | empty | Sandbox polling tenant, otherwise demo |
 | ENABLE_EVAL | 0 | Set to 1 to expose evaluator routes |
 | REMINDER_SECONDS | 1800 | Interval until reminder, then until escalation |
@@ -170,6 +169,6 @@ Use Python 3.12 and run `python tools/build_demo.py`, then `python -m http.serve
 
 ## Deployment and limits
 
-The Render Blueprint provisions a free Docker web service in demo mode. Retrieve the generated OPS_TOKEN from the Render dashboard and use the HTTPS service URL. To connect a sandbox later, add TMS_API_KEY as a private environment variable in Render. Check /health and run the evaluator only during the test window. The free service has no persistent disk: its SQLite database is ephemeral and can be lost when the service restarts or is redeployed. Use fictional data only; for a pilot with retained data, use a paid plan with a persistent /data volume owned by the rescue user. For another host set HOST=0.0.0.0, PORT, OPS_TOKEN and DB on a persistent volume. The included HTTP server is a pilot implementation. Put it behind a TLS reverse proxy with rate limits and request timeouts.
+The Render Blueprint provisions a free Docker web service in demo mode. Anyone with its HTTPS URL can access the operations desk and API; no login is required. Do not store real customer data. To connect a sandbox later, add TMS_API_KEY as a private environment variable in Render. Check /health and run the evaluator only during the test window. The free service has no persistent disk: its SQLite database is ephemeral and can be lost when the service restarts or is redeployed. For another host set HOST=0.0.0.0, PORT and DB on a persistent volume. The included HTTP server is a pilot implementation. Put it behind a TLS reverse proxy with rate limits and request timeouts.
 
 Keep request body logging off. Credentials and transcripts are stored in the local SQLite file for retry and desk access. Use an encrypted, access-restricted volume, delete pilot data after evaluation, and avoid synced folders for real customer information. Before production add managed secret storage, role-based access, expiring chat links, retention controls and monitoring. Human messages have a concession keyword guard and require trained operators. No voice calls, outbound WhatsApp provider, real money collection or verified delivery reporting are included.

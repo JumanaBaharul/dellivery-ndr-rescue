@@ -10,7 +10,7 @@ def configure():
     parser.add_argument('--sandbox', action='store_true', help='Require a polling tenant')
     parser.add_argument('--eval', action='store_true', help='Enable evaluation routes')
     args = parser.parse_args()
-    allowed = {'HOST','PORT','DB','OPS_TOKEN','TMS_API_KEY','ENABLE_EVAL','REMINDER_SECONDS','MESSAGE_INR'}
+    allowed = {'HOST','PORT','DB','TMS_API_KEY','ENABLE_EVAL','REMINDER_SECONDS','MESSAGE_INR'}
     path = Path('.env')
     if path.is_file():
         for n, line in enumerate(path.read_text(encoding='utf-8-sig').splitlines(), 1):
